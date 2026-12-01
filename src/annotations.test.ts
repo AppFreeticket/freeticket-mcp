@@ -82,6 +82,7 @@ const DESTRUCTIVE = [
 	"content_posts_delete",
 	"content_series_delete",
 	"content_videos_delete",
+	"content_videos_set_published",
 	"customer_addresses_delete",
 	"customer_community_comments_delete",
 	"customer_order_release",
@@ -100,6 +101,7 @@ const DESTRUCTIVE = [
 	"events_viewers_delete",
 	"master_qrs_delete",
 	"merch_products_set_images",
+	"merch_products_set_status",
 	"plans_delete",
 	"presale_windows_delete",
 	"products_delete",
@@ -122,6 +124,7 @@ const DESTRUCTIVE = [
 	"webhooks_delete",
 	"webhooks_update",
 	"website_put",
+	"website_set_published",
 ];
 
 describe("tool annotations", () => {

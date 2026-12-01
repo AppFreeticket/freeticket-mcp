@@ -14,6 +14,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 - `products_set_status` is `destructiveHint: true`: DRAFT withdraws the
   product from public access and the plan check can block republishing
   (OpenAI review, 6.3).
+- Same rule for `merch_products_set_status`, `content_videos_set_published`
+  and `website_set_published`: unpublishing withdraws public content and
+  republishing can be blocked (store onboarding, membership plan).
 
 ### Added
 - Contracts synced: `/api/v1` 1.45.0 → 1.55.0, `/api/admin` 1.8.0 → 1.9.0,

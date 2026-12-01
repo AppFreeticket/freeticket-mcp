@@ -1878,7 +1878,8 @@ export function registerB2bWriteTools(
 		{ id: z.string().describe("Video id"), published: z.boolean() },
 		// openWorld: publishing notifies the members.
 		write("content_videos_set_published", {
-			destructive: false,
+			// destructive: unpublishing withdraws it and republishing can be blocked (OpenAI review 6.3).
+			destructive: true,
 			idempotent: true,
 			openWorld: true,
 		}),
@@ -2107,7 +2108,8 @@ export function registerB2bWriteTools(
 		{ published: z.boolean() },
 		// openWorld: lists or unlists the public organization page.
 		write("website_set_published", {
-			destructive: false,
+			// destructive: unpublishing withdraws it and republishing can be blocked (OpenAI review 6.3).
+			destructive: true,
 			idempotent: true,
 			openWorld: true,
 		}),
@@ -2716,7 +2718,8 @@ export function registerB2bWriteTools(
 		// openWorld: PUBLISHED sells it in the public store, paid through the
 		// organizer's Mercado Pago account.
 		write("merch_products_set_status", {
-			destructive: false,
+			// destructive: unpublishing withdraws it and republishing can be blocked (OpenAI review 6.3).
+			destructive: true,
 			idempotent: true,
 			openWorld: true,
 		}),
