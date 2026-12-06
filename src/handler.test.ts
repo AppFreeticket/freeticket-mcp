@@ -223,24 +223,27 @@ describe("no standalone SSE stream on /mcp (#29)", () => {
 		["GET", "/mcp/public", false],
 		["DELETE", "/mcp", true],
 		["DELETE", "/mcp/public", false],
-	])("%s %s (bearer: %s) answers 405 at once", async (method, path, withBearer) => {
-		process.env.MCP_TOKEN_SECRET = "test-secret";
-		const handleHttp = await loadHandler();
-		const { ACCESS_PREFIX, seal } = await import("./oauth");
-		const token = withBearer
-			? seal(
-					{ k: "ftk_test", exp: Date.now() / 1000 + 60 },
-					"test-secret",
-					ACCESS_PREFIX,
-				)
-			: undefined;
-		const { res, out } = stubRes();
-		// A stream left open would never resolve: the await itself is the check.
-		await handleHttp(req(method, path, token), res);
-		expect(out.status).toBe(405);
-		expect(out.headers.allow).toBe("POST, OPTIONS");
-		delete process.env.MCP_TOKEN_SECRET;
-	});
+	])(
+		"%s %s (bearer: %s) answers 405 at once",
+		async (method, path, withBearer) => {
+			process.env.MCP_TOKEN_SECRET = "test-secret";
+			const handleHttp = await loadHandler();
+			const { ACCESS_PREFIX, seal } = await import("./oauth");
+			const token = withBearer
+				? seal(
+						{ k: "ftk_test", exp: Date.now() / 1000 + 60 },
+						"test-secret",
+						ACCESS_PREFIX,
+					)
+				: undefined;
+			const { res, out } = stubRes();
+			// A stream left open would never resolve: the await itself is the check.
+			await handleHttp(req(method, path, token), res);
+			expect(out.status).toBe(405);
+			expect(out.headers.allow).toBe("POST, OPTIONS");
+			delete process.env.MCP_TOKEN_SECRET;
+		},
+	);
 
 	it("an invalid Bearer still gets 401 first, so the client refreshes", async () => {
 		const handleHttp = await loadHandler();

@@ -389,16 +389,15 @@ describe("limit: number, still accepting strings", () => {
 		expect(new URL(calls[0].url).searchParams.get("limit")).toBe("20");
 	});
 
-	it.each([
-		[0],
-		[101],
-		["abc"],
-	])("limit %j is rejected before the API", async (limit) => {
-		const { call, calls } = await connect(() => json(salesFixture(1)));
-		const res = await call("sales_list", { limit });
-		expect(res.isError).toBe(true);
-		expect(calls).toHaveLength(0);
-	});
+	it.each([[0], [101], ["abc"]])(
+		"limit %j is rejected before the API",
+		async (limit) => {
+			const { call, calls } = await connect(() => json(salesFixture(1)));
+			const res = await call("sales_list", { limit });
+			expect(res.isError).toBe(true);
+			expect(calls).toHaveLength(0);
+		},
+	);
 });
 
 describe("actionable errors", () => {
@@ -421,20 +420,23 @@ describe("actionable errors", () => {
 		[403, "FORBIDDEN", /whoami/],
 		[404, "NOT_FOUND", /_list/],
 		[409, "CONFLICT", /Re-read/],
-	])("%i keeps the code and adds a recovery hint", async (status, code, hint) => {
-		const res = await run(
-			Promise.resolve({
-				error: envelope(code),
-				response: new Response(null, { status }),
-			}),
-		);
-		expect(res.isError).toBe(true);
-		const { error } = parse(res);
-		expect(error.code).toBe(code);
-		expect(error.status).toBe(status);
-		expect(error.hint).toMatch(hint);
-		expect(error.retryable).toBe(false);
-	});
+	])(
+		"%i keeps the code and adds a recovery hint",
+		async (status, code, hint) => {
+			const res = await run(
+				Promise.resolve({
+					error: envelope(code),
+					response: new Response(null, { status }),
+				}),
+			);
+			expect(res.isError).toBe(true);
+			const { error } = parse(res);
+			expect(error.code).toBe(code);
+			expect(error.status).toBe(status);
+			expect(error.hint).toMatch(hint);
+			expect(error.retryable).toBe(false);
+		},
+	);
 
 	it("403 names the active workspace when the API sends it", () => {
 		const { error } = parse(

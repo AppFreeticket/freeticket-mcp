@@ -48,19 +48,19 @@
 		"prepublishOnly": "pnpm build"
 	},
 	"dependencies": {
-		"@hey-api/client-fetch": "^0.10.0",
-		"@modelcontextprotocol/sdk": "^1.12.0",
-		"zod": "^3.24.0"
+		"@hey-api/client-fetch": "^0.10.2",
+		"@modelcontextprotocol/sdk": "^1.32.2",
+		"zod": "^3.25.76"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.2.0",
-		"@hey-api/openapi-ts": "^0.64.0",
-		"@types/jsdom": "^28.0.3",
-		"@types/node": "^22.10.0",
-		"jsdom": "^30.0.1",
-		"tsup": "^8.4.0",
-		"tsx": "^4.19.0",
-		"typescript": "^5.7.0",
-		"vitest": "^4.1.9"
+		"@biomejs/biome": "^2.6.10",
+		"@hey-api/openapi-ts": "^0.64.15",
+		"@types/jsdom": "^30.0.0",
+		"@types/node": "^22.20.7",
+		"jsdom": "^31.0.1",
+		"tsup": "^9.0.0",
+		"tsx": "^4.23.15",
+		"typescript": "^6.0.3",
+		"vitest": "^5.1.2"
 	}
 }
