@@ -2109,7 +2109,12 @@ export function registerB2bWriteTools(
 		},
 		// destructive: a full replace; any field sent as null is wiped, here and
 		// on the profile that shares the columns.
-		write("website_put", { destructive: true, idempotent: true }),
+		write("website_put", {
+			destructive: true,
+			idempotent: true,
+			// Rewrites the public landing page.
+			openWorld: true,
+		}),
 		async (body) => run(putWebsite({ body, client })),
 	);
 	server.tool(
@@ -2143,7 +2148,11 @@ export function registerB2bWriteTools(
 			logoUrl: nullableUrl,
 			coverUrl: nullableUrl,
 		},
-		write("organization_update", { destructive: false }),
+		write("organization_update", {
+			destructive: false,
+			// Name, photo and cover show on public pages.
+			openWorld: true,
+		}),
 		async (body) => run(patchOrganization({ body, client })),
 	);
 	server.tool(
@@ -2220,7 +2229,11 @@ export function registerB2bWriteTools(
 				})
 				.optional(),
 		},
-		write("organization_profile_update", { destructive: false }),
+		write("organization_profile_update", {
+			destructive: false,
+			// The profile is the public artist/venue page.
+			openWorld: true,
+		}),
 		async (body) => run(patchOrganizationProfile({ body, client })),
 	);
 
