@@ -2162,6 +2162,8 @@ export function registerB2bWriteTools(
 		write("organization_analytics_update", {
 			destructive: false,
 			idempotent: true,
+			// The ID loads Google's GA4 tag on public checkouts: a third party.
+			openWorld: true,
 		}),
 		async (body) => run(patchOrganizationAnalytics({ body, client })),
 	);

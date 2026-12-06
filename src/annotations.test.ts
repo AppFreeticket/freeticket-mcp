@@ -169,6 +169,7 @@ describe("tool annotations", () => {
 			"events_validators_add",
 			"events_viewers_add",
 			"merch_products_set_status",
+			"organization_analytics_update",
 			"products_create",
 			"products_set_status",
 			"products_update",
