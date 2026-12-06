@@ -170,6 +170,8 @@ describe("tool annotations", () => {
 			"events_viewers_add",
 			"merch_products_set_status",
 			"organization_analytics_update",
+			"organization_profile_update",
+			"organization_update",
 			"products_create",
 			"products_set_status",
 			"products_update",
@@ -184,6 +186,7 @@ describe("tool annotations", () => {
 			"tickets_resend",
 			"webhooks_create",
 			"webhooks_update",
+			"website_put",
 			"website_set_published",
 		]);
 	});
