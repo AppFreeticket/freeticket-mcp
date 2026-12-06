@@ -253,6 +253,9 @@ import type {
 	GetProductsIdError,
 	GetProductsIdResponse,
 	GetProductsResponse,
+	GetRafflesSlugData,
+	GetRafflesSlugError,
+	GetRafflesSlugResponse,
 	GetReportsByEventData,
 	GetReportsByEventError,
 	GetReportsByEventResponse,
@@ -622,6 +625,9 @@ import type {
 	PostProductsIdStatusError,
 	PostProductsIdStatusResponse,
 	PostProductsResponse,
+	PostRafflesSlugEntriesData,
+	PostRafflesSlugEntriesError,
+	PostRafflesSlugEntriesResponse,
 	PostSalesData,
 	PostSalesError,
 	PostSalesIdAbandonData,
@@ -2097,7 +2103,7 @@ export const getVenues = <ThrowOnError extends boolean = false>(
 
 /**
  * Create a venue
- * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Creates a venue hidden from the public portal (`portalVisible: false`). If the workspace already has a venue for the same place (same name ignoring case, accents and punctuation, and the same city or one of the two without a city), nothing is created: that venue is returned with status 200 instead of 201. Shared venues and venues of other workspaces are never reused.
  */
 export const postVenues = <ThrowOnError extends boolean = false>(
 	options: Options<PostVenuesData, ThrowOnError>,
@@ -4020,7 +4026,7 @@ export const getCustomerOrders = <ThrowOnError extends boolean = false>(
 
 /**
  * Create the ticket reservation (step 1 of the headless purchase)
- * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL: with a key, the date and the ticket type must belong to the workspace pinned to it (anything else is 404); without a key, it is enough for the ticket type to exist and be on sale (same eligibility as the first-party checkout). Reserves inventory and creates the PENDING sale with the SAME rules as the first-party checkout (stock under lock, seats validated against seats.io, per-buyer limit, presale, memberships and virtual queue turn). The buyer email comes from the session, never from the body. Rejections carry a stable `reason` in `error.details.reason` (`sold_out`, `queue_turn_required`, `seats_not_held`, `members_only`, `members_only_withdrawn` — a members-only ticket whose artist withdrew the permission or left the lineup: it is no longer sold even to members —, …). With `pending_sale_in_progress` the inventory is taken by a half-paid purchase FROM THE SAME buyer: `error.details.pendingSaleId` and `pendingReference` identify it, and the right step is to reopen its payment with `POST /customer/orders/{pendingSaleId}/payment` (idempotent) instead of reserving again. If `free` is true the sale is already confirmed and `/payment` must NOT be called. Next step: `POST /customer/orders/{id}/payment`.
+ * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL: with a key, the date and the ticket type must belong to the workspace pinned to it (anything else is 404); without a key, it is enough for the ticket type to exist and be on sale (same eligibility as the first-party checkout). Reserves inventory and creates the PENDING sale with the SAME rules as the first-party checkout (stock under lock, seats validated against seats.io, per-buyer limit, presale, memberships and virtual queue turn). The buyer email comes from the session, never from the body. Rejections carry a stable `reason` in `error.details.reason` (`sold_out`, `queue_turn_required`, `seats_not_held`, `members_only`, `members_only_withdrawn` — a members-only ticket whose artist withdrew the permission or left the lineup: it is no longer sold even to members —, `demo_account` (409) — the event belongs to a demo account, which never takes real payments: paid reservations are rejected before anything is reserved; free ones still work —, …). With `pending_sale_in_progress` the inventory is taken by a half-paid purchase FROM THE SAME buyer: `error.details.pendingSaleId` and `pendingReference` identify it, and the right step is to reopen its payment with `POST /customer/orders/{pendingSaleId}/payment` (idempotent) instead of reserving again. If `free` is true the sale is already confirmed and `/payment` must NOT be called. Next step: `POST /customer/orders/{id}/payment`.
  */
 export const postCustomerOrders = <ThrowOnError extends boolean = false>(
 	options: Options<PostCustomerOrdersData, ThrowOnError>,
@@ -8192,6 +8198,64 @@ export const postCustomerLivesIdChatMessages = <
 			},
 		],
 		url: "/customer/lives/{id}/chat/messages",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Raffle form definition for an enterprise landing
+ * Requires an enterprise service API key; the raffle belongs to the key's organization (404 for a raffle of another organization, a deleted one or an unknown slug). The organization must be on the Legend plan (403 otherwise). `kind` is `raffle` (a winner is drawn) or `form` (responses only). `status` is `closed` when the organizer closed sign-ups, `closesAt` has passed or a winner was drawn. Choice fields (`select`, `radio`, `checkboxes`) carry `options`. A stored definition that no longer validates responds 500 `RAFFLE_DEFINITION_INVALID` (never an empty form). Entries and the winner are never exposed.
+ */
+export const getRafflesSlug = <ThrowOnError extends boolean = false>(
+	options: Options<GetRafflesSlugData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).get<
+		GetRafflesSlugResponse,
+		GetRafflesSlugError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				name: "Authorization",
+				type: "apiKey",
+			},
+			{
+				name: "x-api-key",
+				type: "apiKey",
+			},
+		],
+		url: "/raffles/{slug}",
+		...options,
+	});
+};
+
+/**
+ * Enter a raffle from an enterprise landing (anonymous)
+ * Requires an enterprise service API key; the raffle belongs to the key's organization (404 otherwise). No FreeTicket account is needed. The organization must be on the Legend plan (403). The body is validated against the raffle definition: required fields, types, `min`/`max`, length (text 200, textarea 2000 by default), option ids of `select`/`radio` (a string) and `checkboxes` (an array, no duplicates), `date` as a real `YYYY-MM-DD`, unknown keys and unknown option ids rejected and every required consent `true`; errors come back as 422 `VALIDATION` with `error.fields` = { [fieldId | "email" | consentId]: message }. The email is trimmed and lowercased; one entry per email: a second one responds 409 `ALREADY_ENTERED`. A closed raffle (closed by the organizer, `closesAt` passed or winner drawn) responds 409 `RAFFLE_CLOSED`. Unknown keys are reported for at most 20 keys. The email is also canonicalized for uniqueness (lowercase, no `+tag`, and for Gmail no dots and googlemail.com = gmail.com). Bodies over 64 KB respond 413 `PAYLOAD_TOO_LARGE`. Rate limited to 10 attempts/min per email (429 `RATE_LIMITED` with `Retry-After`). Invalid JSON responds 400. A stored definition that no longer validates responds 500 `RAFFLE_DEFINITION_INVALID` and nothing is stored. A 201 is only returned once the entry is stored. After a 201 the entrant gets a confirmation email (best-effort, sent after the response; a delivery failure does not undo the entry).
+ */
+export const postRafflesSlugEntries = <ThrowOnError extends boolean = false>(
+	options: Options<PostRafflesSlugEntriesData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostRafflesSlugEntriesResponse,
+		PostRafflesSlugEntriesError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				name: "Authorization",
+				type: "apiKey",
+			},
+			{
+				name: "x-api-key",
+				type: "apiKey",
+			},
+		],
+		url: "/raffles/{slug}/entries",
 		...options,
 		headers: {
 			"Content-Type": "application/json",

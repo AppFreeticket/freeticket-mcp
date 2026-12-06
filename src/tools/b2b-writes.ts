@@ -549,7 +549,9 @@ export function registerB2bWriteTools(
 	// ── Venues and staff ─────────────────────────────────────────────────────
 	server.tool(
 		"venues_create",
-		"Creates a venue (POST /venues).",
+		"Creates a venue (POST /venues). If the workspace already has a venue " +
+			"with the same normalized name and a compatible city, that one is " +
+			"reused (200) and nothing is created; a new venue answers 201.",
 		{
 			name: z.string(),
 			address: z.string(),

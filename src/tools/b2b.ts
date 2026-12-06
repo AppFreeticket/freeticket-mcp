@@ -44,6 +44,7 @@ import {
 	getPaymentIntents,
 	getProducts,
 	getProductsId,
+	getRafflesSlug,
 	getReportsByEvent,
 	getReportsExportsAttendees,
 	getReportsExportsBuyers,
@@ -1154,6 +1155,21 @@ export function registerB2bTools(
 			"needs the buyer's ID document and the card widget on the landing.",
 		read("merch_catalog"),
 		async () => run(getMerchCatalog({ client })),
+	);
+	server.tool(
+		"raffles_get",
+		"Form definition of a raffle or sign-up form of the key's organization " +
+			"(GET /raffles/{slug}), as an enterprise landing renders it: `kind` " +
+			"(`raffle` draws a winner, `form` only collects responses), `status` " +
+			"(`open` or `closed`), `closesAt`, `fields` in form order (choice " +
+			"fields carry `options`) and the `consents` to accept. Entries and " +
+			"the winner are never exposed. Requires an enterprise service API " +
+			"key; 403 without the Legend plan; 404 for an unknown slug or one of " +
+			"another organization. Signing up is not a tool: the entry is the " +
+			"buyer's own consent, given on the landing.",
+		{ slug: z.string().describe("Raffle slug") },
+		read("raffles_get"),
+		async ({ slug }) => run(getRafflesSlug({ path: { slug }, client })),
 	);
 	// Double credential by contract: enterprise key AND buyer session. Only
 	// registered when the connection carries both.

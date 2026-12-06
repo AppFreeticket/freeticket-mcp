@@ -125,6 +125,12 @@ const EXCLUDED: Record<string, string> = {
 	// (customer_newsletter, customer_newsletter_unsubscribe).
 	postCustomerNewsletter:
 		"records the buyer's consent to the landing's versioned text — consent is the buyer's, not an agent's",
+	// Raffle / form entry of an enterprise landing (contract 1.61): the body
+	// carries the person's answers and the consents they accepted on the
+	// landing. Same line as the newsletter sign-up: consent is the buyer's, not
+	// an agent's. Reading the form definition is a tool (raffles_get).
+	postRafflesSlugEntries:
+		"records the person's entry and consents on the landing — consent is the buyer's, not an agent's",
 	// Live chat Realtime token (contract 1.55): a short-lived JWT for the
 	// browser to subscribe to the Supabase channel. An agent reads the backlog
 	// (customer_live_chat) and posts (customer_live_chat_send) without it.
