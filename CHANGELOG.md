@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 
 ## [Unreleased]
 
+### Changed
+- Dependencies: `@modelcontextprotocol/sdk` 1.32 (still v1), Biome 2.6,
+  TypeScript 6, Vitest 5, tsup 9, jsdom 31. zod stays on 3 (the SDK v2 /
+  zod 4 migration is tracked in #25).
+
 ## [0.25.0] - 2026-12-06
 
 ### Removed

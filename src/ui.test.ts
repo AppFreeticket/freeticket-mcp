@@ -95,7 +95,9 @@ describe("MCP Apps wiring", () => {
 		expect(expected.length).toBeGreaterThan(15);
 		expect(expected.filter((n) => !withUi.has(n))).toEqual([]);
 		for (const [, t] of uiTools())
-			expect((t._meta?.ui as { resourceUri: string }).resourceUri).toBe(UI_URI);
+			expect(
+				(t._meta?.ui as { resourceUri: string } | undefined)?.resourceUri,
+			).toBe(UI_URI);
 	});
 
 	it("keeps detail/write tools out of the view", () => {

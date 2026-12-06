@@ -383,27 +383,24 @@ describe("customer_* carry the buyer session as a credential", () => {
 			url: "https://api.test/api/v1/customer/addresses/addr_1",
 			body: undefined,
 		},
-	])("$tool: buyer layer, session header only", async ({
-		tool,
-		args,
-		method,
-		url,
-		body,
-	}) => {
-		const { calls, tools } = build({
-			apiKey: "ft_test",
-			customerSession: "sess_buyer",
-		});
-		expect(tools[tool], `missing tool ${tool}`).toBeDefined();
-		await tools[tool].handler(args, {});
-		expect(calls).toHaveLength(1);
-		expect(calls[0].method).toBe(method);
-		expect(calls[0].url).toBe(url);
-		const text = await calls[0].text();
-		expect(text ? JSON.parse(text) : undefined).toEqual(body);
-		expect(calls[0].headers.get("X-Customer-Session")).toBe("sess_buyer");
-		expect(calls[0].headers.get("Authorization")).toBeNull();
-	});
+	])(
+		"$tool: buyer layer, session header only",
+		async ({ tool, args, method, url, body }) => {
+			const { calls, tools } = build({
+				apiKey: "ft_test",
+				customerSession: "sess_buyer",
+			});
+			expect(tools[tool], `missing tool ${tool}`).toBeDefined();
+			await tools[tool].handler(args, {});
+			expect(calls).toHaveLength(1);
+			expect(calls[0].method).toBe(method);
+			expect(calls[0].url).toBe(url);
+			const text = await calls[0].text();
+			expect(text ? JSON.parse(text) : undefined).toEqual(body);
+			expect(calls[0].headers.get("X-Customer-Session")).toBe("sess_buyer");
+			expect(calls[0].headers.get("Authorization")).toBeNull();
+		},
+	);
 
 	// ── Contract 1.47–1.55: buyer community, live chat, newsletter ─────────
 	it("registers the buyer community only with the enterprise key AND the session", () => {
@@ -478,27 +475,24 @@ describe("customer_* carry the buyer session as a credential", () => {
 			url: "https://api.test/api/v1/customer/lives/live_1/chat?limit=50",
 			body: undefined,
 		},
-	])("$tool: enterprise key AND buyer session", async ({
-		tool,
-		args,
-		method,
-		url,
-		body,
-	}) => {
-		const { calls, tools } = build({
-			apiKey: "ft_test",
-			customerSession: "sess_buyer",
-		});
-		expect(tools[tool], `missing tool ${tool}`).toBeDefined();
-		await tools[tool].handler(args, {});
-		expect(calls).toHaveLength(1);
-		expect(calls[0].method).toBe(method);
-		expect(calls[0].url).toBe(url);
-		const text = await calls[0].text();
-		expect(text ? JSON.parse(text) : undefined).toEqual(body);
-		expect(calls[0].headers.get("Authorization")).toBe("Bearer ft_test");
-		expect(calls[0].headers.get("X-Customer-Session")).toBe("sess_buyer");
-	});
+	])(
+		"$tool: enterprise key AND buyer session",
+		async ({ tool, args, method, url, body }) => {
+			const { calls, tools } = build({
+				apiKey: "ft_test",
+				customerSession: "sess_buyer",
+			});
+			expect(tools[tool], `missing tool ${tool}`).toBeDefined();
+			await tools[tool].handler(args, {});
+			expect(calls).toHaveLength(1);
+			expect(calls[0].method).toBe(method);
+			expect(calls[0].url).toBe(url);
+			const text = await calls[0].text();
+			expect(text ? JSON.parse(text) : undefined).toEqual(body);
+			expect(calls[0].headers.get("Authorization")).toBe("Bearer ft_test");
+			expect(calls[0].headers.get("X-Customer-Session")).toBe("sess_buyer");
+		},
+	);
 
 	it("customer_live_chat_send always sends an Idempotency-Key, and reuses the one given", async () => {
 		const { calls, tools } = build({
@@ -524,22 +518,22 @@ describe("customer_* carry the buyer session as a credential", () => {
 	it.each([
 		{ tool: "customer_newsletter", method: "GET" },
 		{ tool: "customer_newsletter_unsubscribe", method: "DELETE" },
-	])("$tool: buyer layer, workspace in the query, no B2B key", async ({
-		tool,
-		method,
-	}) => {
-		const { calls, tools } = build({
-			apiKey: "ft_test",
-			customerSession: "sess_buyer",
-		});
-		await tools[tool].handler({ workspaceId: "org_1" }, {});
-		expect(calls[0].method).toBe(method);
-		expect(calls[0].url).toBe(
-			"https://api.test/api/v1/customer/newsletter?workspaceId=org_1",
-		);
-		expect(calls[0].headers.get("X-Customer-Session")).toBe("sess_buyer");
-		expect(calls[0].headers.get("Authorization")).toBeNull();
-	});
+	])(
+		"$tool: buyer layer, workspace in the query, no B2B key",
+		async ({ tool, method }) => {
+			const { calls, tools } = build({
+				apiKey: "ft_test",
+				customerSession: "sess_buyer",
+			});
+			await tools[tool].handler({ workspaceId: "org_1" }, {});
+			expect(calls[0].method).toBe(method);
+			expect(calls[0].url).toBe(
+				"https://api.test/api/v1/customer/newsletter?workspaceId=org_1",
+			);
+			expect(calls[0].headers.get("X-Customer-Session")).toBe("sess_buyer");
+			expect(calls[0].headers.get("Authorization")).toBeNull();
+		},
+	);
 
 	it("customer_addresses_update sends null to clear a field and omits the undefined ones", async () => {
 		const { calls, tools } = build({ customerSession: "sess_buyer" });
@@ -582,25 +576,25 @@ const ticketTypeBase = {
 describe.each([
 	{ tool: "ticket_types_create", base: ticketTypeBase },
 	{ tool: "ticket_types_update", base: { id: "tt_1" } },
-])("$tool limits (contract TicketType*: price 0..9999999999, name 1..100)", ({
-	tool,
-	base,
-}) => {
-	const ok = schemaOf(tool);
-	it("accepts a free ticket (price 0) and the max price", () => {
-		expect(ok({ ...base, price: 0 })).toBe(true);
-		expect(ok({ ...base, price: 9_999_999_999 })).toBe(true);
-	});
-	it("rejects a price above 9999999999 and a negative price", () => {
-		expect(ok({ ...base, price: 10_000_000_000 })).toBe(false);
-		expect(ok({ ...base, price: -1 })).toBe(false);
-	});
-	it("accepts a 100-char name and rejects empty or 101 chars", () => {
-		expect(ok({ ...base, name: "Á".repeat(100) })).toBe(true);
-		expect(ok({ ...base, name: "" })).toBe(false);
-		expect(ok({ ...base, name: "a".repeat(101) })).toBe(false);
-	});
-});
+])(
+	"$tool limits (contract TicketType*: price 0..9999999999, name 1..100)",
+	({ tool, base }) => {
+		const ok = schemaOf(tool);
+		it("accepts a free ticket (price 0) and the max price", () => {
+			expect(ok({ ...base, price: 0 })).toBe(true);
+			expect(ok({ ...base, price: 9_999_999_999 })).toBe(true);
+		});
+		it("rejects a price above 9999999999 and a negative price", () => {
+			expect(ok({ ...base, price: 10_000_000_000 })).toBe(false);
+			expect(ok({ ...base, price: -1 })).toBe(false);
+		});
+		it("accepts a 100-char name and rejects empty or 101 chars", () => {
+			expect(ok({ ...base, name: "Á".repeat(100) })).toBe(true);
+			expect(ok({ ...base, name: "" })).toBe(false);
+			expect(ok({ ...base, name: "a".repeat(101) })).toBe(false);
+		});
+	},
+);
 
 describe("merch_products_create variant price", () => {
 	const ok = schemaOf("merch_products_create");
