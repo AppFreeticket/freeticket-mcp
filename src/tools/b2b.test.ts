@@ -164,7 +164,7 @@ describe("tool registration", () => {
 		// The customer_* writes (6 + the 3 customer_addresses_*) live in the
 		// buyer layer (./customer.ts) since 0.24.0.
 		// sales_refund left the MCP (OpenAI plugin review, nov-2026).
-		expect(t.length).toBe(110);
+		expect(t.length).toBe(105);
 		expect(new Set(t).size).toBe(t.length);
 		for (const n of [
 			"events_create",
@@ -175,13 +175,11 @@ describe("tool registration", () => {
 			"event_dates_create",
 			"event_dates_update",
 			"ticket_types_update",
-			"plans_update",
 			"venues_update",
 			"events_schedule",
 			"presale_windows_create",
 			"event_dates_access_close_sign",
 			"content_meetups_create",
-			"products_update",
 			"content_lives_reset_key",
 			"ticket_templates_instantiate",
 			"master_qrs_create",

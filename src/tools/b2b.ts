@@ -1018,8 +1018,7 @@ export function registerB2bTools(
 		"Detail of a digital product or course: product data, CONFIRMED sales " +
 			"totals and, for courses, modules and lessons in order with their " +
 			"ids (GET /products/{id}). Lesson quizzes (with the correct answers) " +
-			"only come with ADMIN keys. Read it before `products_update` with " +
-			"`modules`: that call replaces the whole tree and needs these ids.",
+			"only come with ADMIN keys.",
 		{ id: z.string().describe("Product id") },
 		read("products_get"),
 		async ({ id }) => run(getProductsId({ path: { id }, client })),
