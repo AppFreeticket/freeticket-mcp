@@ -208,6 +208,13 @@ describe.each([
 		body: undefined,
 	},
 	{
+		tool: "raffles_get",
+		args: { slug: "gran-sorteo" },
+		method: "GET",
+		url: "https://api.test/api/v1/raffles/gran-sorteo",
+		body: undefined,
+	},
+	{
 		tool: "content_lives_update",
 		args: { id: "live_1", replayEnabled: true },
 		method: "PATCH",

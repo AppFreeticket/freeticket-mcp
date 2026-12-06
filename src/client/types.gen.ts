@@ -3490,6 +3490,7 @@ export type Site = {
 			tienda: boolean;
 			comunidad: boolean;
 			encuentros: boolean;
+			formularios: boolean;
 		};
 		hero: {
 			eyebrow?: string;
@@ -4038,6 +4039,113 @@ export type CustomerLiveChatMessageCreate = {
 
 export type CustomerLiveChatMessageCreated = {
 	message: CustomerLiveChatMessage;
+};
+
+export type RaffleOption = {
+	/**
+	 * Stable option id ([a-z0-9_]{1,40}), unique within the field. It is the value sent in `answers`.
+	 */
+	id: string;
+	/**
+	 * Text shown to the person.
+	 */
+	label: string;
+};
+
+export type RaffleField = {
+	/**
+	 * Stable field id ([a-z0-9_]{1,40}). Use it as the input `name`/`id` and as the key in `answers`.
+	 */
+	id: string;
+	label: string;
+	/**
+	 * `select` (dropdown) and `radio` (single choice) answer with one option id; `checkboxes` (multiple choice) with an array of option ids; `date` with `YYYY-MM-DD`.
+	 */
+	type:
+		| "text"
+		| "textarea"
+		| "number"
+		| "tel"
+		| "select"
+		| "radio"
+		| "checkboxes"
+		| "date";
+	required: boolean;
+	/**
+	 * Value for the input's `autocomplete` attribute.
+	 */
+	autocomplete: "given-name" | "family-name" | "tel" | "address-level2" | "off";
+	help?: string;
+	/**
+	 * Only for `number`.
+	 */
+	min?: number;
+	/**
+	 * Only for `number`.
+	 */
+	max?: number;
+	/**
+	 * Max characters. Defaults: text 200, textarea 2000, tel 30 (only for `text`, `textarea` and `tel`).
+	 */
+	maxLength?: number;
+	/**
+	 * Only for `select`, `radio` and `checkboxes` (always present there, 2–50 options, in display order).
+	 */
+	options?: Array<RaffleOption>;
+};
+
+export type RaffleConsent = {
+	/**
+	 * Stable consent id: the key in `consents`.
+	 */
+	id: string;
+	label: string;
+	required: boolean;
+};
+
+export type Raffle = {
+	/**
+	 * `raffle` picks a random winner among the entries; `form` only collects responses (no winner).
+	 */
+	kind: "raffle" | "form";
+	slug: string;
+	title: string;
+	description: string;
+	legalNote: string | null;
+	closesAt: string | null;
+	/**
+	 * `closed` when the organizer closed it, `closesAt` has passed or a winner was drawn.
+	 */
+	status: "open" | "closed";
+	/**
+	 * Questions in form order. The email is NOT a field: it is always asked (autocomplete=email).
+	 */
+	fields: Array<RaffleField>;
+	consents: Array<RaffleConsent>;
+};
+
+export type RaffleEntryCreate = {
+	/**
+	 * Trimmed and lowercased. One entry per email.
+	 */
+	email: string;
+	/**
+	 * { [fieldId]: string | number | string[] }. `select`/`radio`: the option id; `checkboxes`: array of option ids (no duplicates; a required one needs at least one); `date`: `YYYY-MM-DD`. Unknown keys and unknown option ids are rejected (422).
+	 */
+	answers: {
+		[key: string]: string | number | Array<string>;
+	};
+	/**
+	 * { [consentId]: boolean }. Every required consent must be true. Unknown keys are rejected.
+	 */
+	consents: {
+		[key: string]: boolean;
+	};
+};
+
+export type RaffleEntryResult = {
+	entryId: string;
+	createdAt: string;
 };
 
 export type GetEventsIdDatesData = {
@@ -6462,6 +6570,12 @@ export type PostVenuesErrors = {
 export type PostVenuesError = PostVenuesErrors[keyof PostVenuesErrors];
 
 export type PostVenuesResponses = {
+	/**
+	 * Existing venue reused (same normalized name and compatible city); nothing created.
+	 */
+	200: {
+		data: Venue;
+	};
 	/**
 	 * OK
 	 */
@@ -16763,6 +16877,128 @@ export type PostCustomerLivesIdChatMessagesResponses = {
 
 export type PostCustomerLivesIdChatMessagesResponse =
 	PostCustomerLivesIdChatMessagesResponses[keyof PostCustomerLivesIdChatMessagesResponses];
+
+export type GetRafflesSlugData = {
+	body?: never;
+	headers?: {
+		/**
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 */
+		"X-Workspace-Id"?: string;
+	};
+	path: {
+		slug: string;
+	};
+	query?: never;
+	url: "/raffles/{slug}";
+};
+
+export type GetRafflesSlugErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Operation error.
+	 */
+	403: _Error;
+	/**
+	 * Operation error.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Operation error.
+	 */
+	500: _Error;
+};
+
+export type GetRafflesSlugError =
+	GetRafflesSlugErrors[keyof GetRafflesSlugErrors];
+
+export type GetRafflesSlugResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: Raffle;
+	};
+};
+
+export type GetRafflesSlugResponse =
+	GetRafflesSlugResponses[keyof GetRafflesSlugResponses];
+
+export type PostRafflesSlugEntriesData = {
+	body: RaffleEntryCreate;
+	headers?: {
+		/**
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 */
+		"X-Workspace-Id"?: string;
+	};
+	path: {
+		slug: string;
+	};
+	query?: never;
+	url: "/raffles/{slug}/entries";
+};
+
+export type PostRafflesSlugEntriesErrors = {
+	/**
+	 * Bad request: malformed parameters.
+	 */
+	400: _Error;
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Operation error.
+	 */
+	403: _Error;
+	/**
+	 * Operation error.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+	/**
+	 * Operation error.
+	 */
+	500: _Error;
+};
+
+export type PostRafflesSlugEntriesError =
+	PostRafflesSlugEntriesErrors[keyof PostRafflesSlugEntriesErrors];
+
+export type PostRafflesSlugEntriesResponses = {
+	/**
+	 * OK
+	 */
+	201: {
+		data: RaffleEntryResult;
+	};
+};
+
+export type PostRafflesSlugEntriesResponse =
+	PostRafflesSlugEntriesResponses[keyof PostRafflesSlugEntriesResponses];
 
 export type ClientOptions = {
 	baseUrl:

@@ -17,7 +17,7 @@ import { registerCustomerCommunityTools } from "./tools/customer-community";
 import { registerPublicTools } from "./tools/public";
 import { registerUi } from "./ui";
 
-export const VERSION = "0.24.0";
+export const VERSION = "0.25.0";
 
 /**
  * A view of the server that drops every tool not annotated `readOnlyHint:

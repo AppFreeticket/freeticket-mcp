@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-06
+
 ### Removed
 - `sales_refund`. OpenAI's plugin review (5.1-5.2) rejects tools that move
   money back to buyers; refunds stay in the dashboard, `/api/v1` and the CLI.
@@ -24,8 +26,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
   republishing can be blocked (store onboarding, membership plan).
 
 ### Added
-- Contracts synced: `/api/v1` 1.45.0 → 1.60.0, `/api/admin` 1.8.0 → 1.9.0,
+- Contracts synced: `/api/v1` 1.45.0 → 1.63.0, `/api/admin` 1.8.0 → 1.9.0,
   `/api/public` 0.10.1 → 0.11.1; clients regenerated.
+- `raffles_get` (`GET /raffles/{slug}`, contracts 1.61–1.62, enterprise
+  key): form definition of a raffle or sign-up form of the key's
+  organization — `kind` (`raffle` | `form`), `status`, `fields` (choice
+  fields carry `options`) and `consents`. Entries and the winner are never
+  exposed.
 - `site_get` (`GET /site`, contract 1.60): configuration and identity of the
   workspace's own headless site; 404 when it has none. A different resource
   from `website_get` (the FreeTicket page).
@@ -55,6 +62,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 - `POST /customer/newsletter`: it records the buyer's consent to the
   landing's versioned text; consent is the buyer's, not an agent's.
 - `POST /customer/lives/{id}/chat/token`: a browser Realtime JWT.
+- `POST /raffles/{slug}/entries`: it records the person's answers and the
+  consents they accepted on the landing; consent is the buyer's, not an
+  agent's.
 - `/api/admin` 1.9 writes marked `x-ft-mcp: { expose: false }`: every
   settlement write, CRM suppressions add/remove, the CRM test send and
   `POST /crm/people/search` (full buyer emails).
@@ -73,6 +83,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
   `ACCOUNT_ALREADY_ACTIVE`); `staff_delete` ends live sessions only in the
   member's home workspace; 403 `MERCH_MANAGER_FORBIDDEN` on
   `workspaces_create`.
+- `venues_create` says that an existing venue with the same normalized
+  name and a compatible city is reused (200, nothing created), as in
+  contract 1.62.
 - `public_orders_get`: each ticket's `ticketCode` is `null` until the QR gate
   opens (event 72 h away or less), as in public contract 0.11.0.
 

@@ -2,7 +2,7 @@
 	"openapi": "3.1.0",
 	"info": {
 		"title": "FreeTicket B2B API",
-		"version": "1.60.0",
+		"version": "1.63.0",
 		"description": "FreeTicket B2B REST API for integrations, the `ft` CLI and the FreeTicket MCP server. Authentication is by API key (`Authorization: Bearer <key>` header or `x-api-key`); the active workspace is selected with the `X-Workspace-Id` header.\n\nScopes: each key is either `read` (GET/HEAD only) or `write` (additionally creates, edits, deletes, cancels, refunds and checks in). Self-service keys are issued as `read`. A `read` key calling a mutating method gets a 403, except on the buyer-session endpoints under `/customer/*`: there an enterprise service key acts on behalf of the buyer in `X-Customer-Session`, and its scope does not limit the buyer's own writes (e.g. `/customer/community/*`). The machine-readable declaration lives at `/.well-known/oauth-protected-resource` (RFC 9728).\n\nGetting a key (self-serve, no sales contact): `ft login` runs the Device Authorization Grant (RFC 8628, `POST /auth/device/code` + `POST /auth/device/token`); the user approves the code at https://admin.appfreeticket.com/device and the CLI receives a key. New organizers can bootstrap headless with `POST /auth/signup` (verify-first, then `ft login`). With a key, `POST /api-keys` mints more (born `read` unless `write` is requested). There is no sandbox environment: test against a dedicated workspace with `read` keys.\n\n## Versioning and deprecation\n\n- **Path version.** The B2B API is versioned in the path (`/api/v1`). A breaking change ships under a new path (`/api/v2`); the previous version keeps running in parallel until its sunset date.\n- **Contract version.** `info.version` is the semantic version of this document. MINOR = additive (new endpoints, new optional fields, new enum values, new error codes; clients must ignore unknown fields). PATCH = documentation or fixes that do not change shapes. The public API (`/api/public`) is pre-1.0 and not versioned in the path: there, a MINOR bump may include a breaking change and PATCH never does.\n- **Deprecation signals.** A deprecated operation is marked `deprecated: true` in this document and its responses carry `Deprecation` (RFC 9745, e.g. `Deprecation: @1767225600`), `Sunset` (RFC 8594, an HTTP-date after which the operation may stop working) and `Link: <https://appfreeticket.com/desarrolladores>; rel=\"deprecation\"`.\n- **Timeline.** At least 6 months between the first `Deprecation` header and the `Sunset` date for `/api/v1`, and at least 90 days for `/api/public`. A path version is only retired after all its operations have sunset.\n- **Current status.** No operation is deprecated today.\n\n## Rate limits\n\n- **429 always carries `Retry-After`** (seconds). Wait at least that long before retrying the same request. The JSON error envelope comes with `error.retryable: true`; most rate-limited responses use `error.code: \"RATE_LIMITED\"`, and some return a more specific code (for example `TOO_MANY_REQUESTS` or `SEAT_BUDGET_EXHAUSTED`).\n- **RateLimit headers are sent where listed below.** Those endpoints answer every response, success or error, with the IETF RateLimit headers (draft-ietf-httpapi-ratelimit-headers): `RateLimit-Policy: \"<policy>\";q=<quota>;w=<window seconds>` and `RateLimit: \"<policy>\";r=<remaining>;t=<seconds until reset>`. Other endpoints may answer 429 without them.\n- Counters are fixed windows kept per server instance: treat the numbers as pacing hints, not as a global account quota.\n\nEndpoints that send RateLimit headers today: `POST /auth/signup` (per client IP), `POST /customer/auth/request` and `POST /customer/auth/verify` (per client IP), and the buyer-session endpoints `GET /customer/orders/{id}`, `POST /customer/orders/{id}/payment`, `/payment/card`, `/payment/pse`, `/release`, `POST /customer/purchase-sessions` and `POST /customer/purchase-sessions/{id}/release`, and the buyer community endpoints under `/customer/community/*` (per key and per buyer)."
 	},
 	"servers": [
@@ -4901,7 +4901,7 @@
 				"operationId": "postVenues",
 				"tags": ["venues"],
 				"summary": "Create a venue",
-				"description": "Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.",
+				"description": "Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Creates a venue hidden from the public portal (`portalVisible: false`). If the workspace already has a venue for the same place (same name ignoring case, accents and punctuation, and the same city or one of the two without a city), nothing is created: that venue is returned with status 200 instead of 201. Shared venues and venues of other workspaces are never reused.",
 				"security": [
 					{
 						"apiKey": []
@@ -4984,6 +4984,22 @@
 							"application/json": {
 								"schema": {
 									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"200": {
+						"description": "Existing venue reused (same normalized name and compatible city); nothing created.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/Venue"
+										}
+									},
+									"required": ["data"]
 								}
 							}
 						}
@@ -12013,7 +12029,7 @@
 				"operationId": "postCustomerOrders",
 				"tags": ["customer", "orders"],
 				"summary": "Create the ticket reservation (step 1 of the headless purchase)",
-				"description": "Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL: with a key, the date and the ticket type must belong to the workspace pinned to it (anything else is 404); without a key, it is enough for the ticket type to exist and be on sale (same eligibility as the first-party checkout). Reserves inventory and creates the PENDING sale with the SAME rules as the first-party checkout (stock under lock, seats validated against seats.io, per-buyer limit, presale, memberships and virtual queue turn). The buyer email comes from the session, never from the body. Rejections carry a stable `reason` in `error.details.reason` (`sold_out`, `queue_turn_required`, `seats_not_held`, `members_only`, `members_only_withdrawn` — a members-only ticket whose artist withdrew the permission or left the lineup: it is no longer sold even to members —, …). With `pending_sale_in_progress` the inventory is taken by a half-paid purchase FROM THE SAME buyer: `error.details.pendingSaleId` and `pendingReference` identify it, and the right step is to reopen its payment with `POST /customer/orders/{pendingSaleId}/payment` (idempotent) instead of reserving again. If `free` is true the sale is already confirmed and `/payment` must NOT be called. Next step: `POST /customer/orders/{id}/payment`.",
+				"description": "Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL: with a key, the date and the ticket type must belong to the workspace pinned to it (anything else is 404); without a key, it is enough for the ticket type to exist and be on sale (same eligibility as the first-party checkout). Reserves inventory and creates the PENDING sale with the SAME rules as the first-party checkout (stock under lock, seats validated against seats.io, per-buyer limit, presale, memberships and virtual queue turn). The buyer email comes from the session, never from the body. Rejections carry a stable `reason` in `error.details.reason` (`sold_out`, `queue_turn_required`, `seats_not_held`, `members_only`, `members_only_withdrawn` — a members-only ticket whose artist withdrew the permission or left the lineup: it is no longer sold even to members —, `demo_account` (409) — the event belongs to a demo account, which never takes real payments: paid reservations are rejected before anything is reserved; free ones still work —, …). With `pending_sale_in_progress` the inventory is taken by a half-paid purchase FROM THE SAME buyer: `error.details.pendingSaleId` and `pendingReference` identify it, and the right step is to reopen its payment with `POST /customer/orders/{pendingSaleId}/payment` (idempotent) instead of reserving again. If `free` is true the sale is already confirmed and `/payment` must NOT be called. Next step: `POST /customer/orders/{id}/payment`.",
 				"security": [
 					{
 						"apiKey": []
@@ -26066,6 +26082,273 @@
 					}
 				}
 			}
+		},
+		"/raffles/{slug}": {
+			"get": {
+				"operationId": "getRafflesSlug",
+				"tags": ["raffles"],
+				"summary": "Raffle form definition for an enterprise landing",
+				"description": "Requires an enterprise service API key; the raffle belongs to the key's organization (404 for a raffle of another organization, a deleted one or an unknown slug). The organization must be on the Legend plan (403 otherwise). `kind` is `raffle` (a winner is drawn) or `form` (responses only). `status` is `closed` when the organizer closed sign-ups, `closesAt` has passed or a winner was drawn. Choice fields (`select`, `radio`, `checkboxes`) carry `options`. A stored definition that no longer validates responds 500 `RAFFLE_DEFINITION_INVALID` (never an empty form). Entries and the winner are never exposed.",
+				"security": [
+					{
+						"apiKey": []
+					},
+					{
+						"apiKeyHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "slug",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "X-Workspace-Id",
+						"in": "header",
+						"required": false,
+						"description": "Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/Raffle"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Operation error.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Operation error.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "Operation error.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/raffles/{slug}/entries": {
+			"post": {
+				"operationId": "postRafflesSlugEntries",
+				"tags": ["raffles"],
+				"summary": "Enter a raffle from an enterprise landing (anonymous)",
+				"description": "Requires an enterprise service API key; the raffle belongs to the key's organization (404 otherwise). No FreeTicket account is needed. The organization must be on the Legend plan (403). The body is validated against the raffle definition: required fields, types, `min`/`max`, length (text 200, textarea 2000 by default), option ids of `select`/`radio` (a string) and `checkboxes` (an array, no duplicates), `date` as a real `YYYY-MM-DD`, unknown keys and unknown option ids rejected and every required consent `true`; errors come back as 422 `VALIDATION` with `error.fields` = { [fieldId | \"email\" | consentId]: message }. The email is trimmed and lowercased; one entry per email: a second one responds 409 `ALREADY_ENTERED`. A closed raffle (closed by the organizer, `closesAt` passed or winner drawn) responds 409 `RAFFLE_CLOSED`. Unknown keys are reported for at most 20 keys. The email is also canonicalized for uniqueness (lowercase, no `+tag`, and for Gmail no dots and googlemail.com = gmail.com). Bodies over 64 KB respond 413 `PAYLOAD_TOO_LARGE`. Rate limited to 10 attempts/min per email (429 `RATE_LIMITED` with `Retry-After`). Invalid JSON responds 400. A stored definition that no longer validates responds 500 `RAFFLE_DEFINITION_INVALID` and nothing is stored. A 201 is only returned once the entry is stored. After a 201 the entrant gets a confirmation email (best-effort, sent after the response; a delivery failure does not undo the entry).",
+				"security": [
+					{
+						"apiKey": []
+					},
+					{
+						"apiKeyHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "slug",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "X-Workspace-Id",
+						"in": "header",
+						"required": false,
+						"description": "Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).",
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/RaffleEntryCreate"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/RaffleEntryResult"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Bad request: malformed parameters.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Operation error.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Operation error.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						},
+						"headers": {
+							"Retry-After": {
+								"$ref": "#/components/headers/RetryAfter"
+							},
+							"RateLimit": {
+								"$ref": "#/components/headers/RateLimit"
+							},
+							"RateLimit-Policy": {
+								"$ref": "#/components/headers/RateLimitPolicy"
+							}
+						}
+					},
+					"500": {
+						"description": "Operation error.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	},
 	"components": {
@@ -36846,7 +37129,8 @@
 									"newsletter": false,
 									"tienda": false,
 									"comunidad": false,
-									"encuentros": false
+									"encuentros": false,
+									"formularios": true
 								},
 								"type": "object",
 								"properties": {
@@ -36885,6 +37169,10 @@
 									"encuentros": {
 										"default": false,
 										"type": "boolean"
+									},
+									"formularios": {
+										"default": true,
+										"type": "boolean"
 									}
 								},
 								"required": [
@@ -36896,7 +37184,8 @@
 									"newsletter",
 									"tienda",
 									"comunidad",
-									"encuentros"
+									"encuentros",
+									"formularios"
 								],
 								"additionalProperties": false
 							},
@@ -38237,6 +38526,216 @@
 					}
 				},
 				"required": ["message"],
+				"additionalProperties": false
+			},
+			"RaffleOption": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Stable option id ([a-z0-9_]{1,40}), unique within the field. It is the value sent in `answers`."
+					},
+					"label": {
+						"type": "string",
+						"description": "Text shown to the person."
+					}
+				},
+				"required": ["id", "label"],
+				"additionalProperties": false
+			},
+			"RaffleField": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Stable field id ([a-z0-9_]{1,40}). Use it as the input `name`/`id` and as the key in `answers`."
+					},
+					"label": {
+						"type": "string"
+					},
+					"type": {
+						"type": "string",
+						"enum": [
+							"text",
+							"textarea",
+							"number",
+							"tel",
+							"select",
+							"radio",
+							"checkboxes",
+							"date"
+						],
+						"description": "`select` (dropdown) and `radio` (single choice) answer with one option id; `checkboxes` (multiple choice) with an array of option ids; `date` with `YYYY-MM-DD`."
+					},
+					"required": {
+						"type": "boolean"
+					},
+					"autocomplete": {
+						"type": "string",
+						"enum": [
+							"given-name",
+							"family-name",
+							"tel",
+							"address-level2",
+							"off"
+						],
+						"description": "Value for the input's `autocomplete` attribute."
+					},
+					"help": {
+						"type": "string"
+					},
+					"min": {
+						"description": "Only for `number`.",
+						"type": "number"
+					},
+					"max": {
+						"description": "Only for `number`.",
+						"type": "number"
+					},
+					"maxLength": {
+						"description": "Max characters. Defaults: text 200, textarea 2000, tel 30 (only for `text`, `textarea` and `tel`).",
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"options": {
+						"description": "Only for `select`, `radio` and `checkboxes` (always present there, 2–50 options, in display order).",
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RaffleOption"
+						}
+					}
+				},
+				"required": ["id", "label", "type", "required", "autocomplete"],
+				"additionalProperties": false
+			},
+			"RaffleConsent": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "Stable consent id: the key in `consents`."
+					},
+					"label": {
+						"type": "string"
+					},
+					"required": {
+						"type": "boolean"
+					}
+				},
+				"required": ["id", "label", "required"],
+				"additionalProperties": false
+			},
+			"Raffle": {
+				"type": "object",
+				"properties": {
+					"kind": {
+						"type": "string",
+						"enum": ["raffle", "form"],
+						"description": "`raffle` picks a random winner among the entries; `form` only collects responses (no winner)."
+					},
+					"slug": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					},
+					"description": {
+						"type": "string"
+					},
+					"legalNote": {
+						"type": ["string", "null"]
+					},
+					"closesAt": {
+						"type": ["string", "null"]
+					},
+					"status": {
+						"type": "string",
+						"enum": ["open", "closed"],
+						"description": "`closed` when the organizer closed it, `closesAt` has passed or a winner was drawn."
+					},
+					"fields": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RaffleField"
+						},
+						"description": "Questions in form order. The email is NOT a field: it is always asked (autocomplete=email)."
+					},
+					"consents": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/RaffleConsent"
+						}
+					}
+				},
+				"required": [
+					"kind",
+					"slug",
+					"title",
+					"description",
+					"legalNote",
+					"closesAt",
+					"status",
+					"fields",
+					"consents"
+				],
+				"additionalProperties": false
+			},
+			"RaffleEntryCreate": {
+				"type": "object",
+				"properties": {
+					"email": {
+						"type": "string",
+						"description": "Trimmed and lowercased. One entry per email."
+					},
+					"answers": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string"
+						},
+						"additionalProperties": {
+							"anyOf": [
+								{
+									"type": "string"
+								},
+								{
+									"type": "number"
+								},
+								{
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								}
+							]
+						},
+						"description": "{ [fieldId]: string | number | string[] }. `select`/`radio`: the option id; `checkboxes`: array of option ids (no duplicates; a required one needs at least one); `date`: `YYYY-MM-DD`. Unknown keys and unknown option ids are rejected (422)."
+					},
+					"consents": {
+						"type": "object",
+						"propertyNames": {
+							"type": "string"
+						},
+						"additionalProperties": {
+							"type": "boolean"
+						},
+						"description": "{ [consentId]: boolean }. Every required consent must be true. Unknown keys are rejected."
+					}
+				},
+				"required": ["email", "answers", "consents"],
+				"additionalProperties": false
+			},
+			"RaffleEntryResult": {
+				"type": "object",
+				"properties": {
+					"entryId": {
+						"type": "string"
+					},
+					"createdAt": {
+						"type": "string"
+					}
+				},
+				"required": ["entryId", "createdAt"],
 				"additionalProperties": false
 			}
 		},
