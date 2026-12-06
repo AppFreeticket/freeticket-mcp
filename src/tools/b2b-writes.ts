@@ -37,13 +37,11 @@ import {
 	patchEventsId,
 	patchEventsIdDatesDateId,
 	patchMasterQrsId,
-	patchMembershipPlansId,
 	patchMerchProductsIdStatus,
 	patchOrganization,
 	patchOrganizationAnalytics,
 	patchOrganizationProfile,
 	patchPresaleWindowsId,
-	patchProductsId,
 	patchSalesIdRecipient,
 	patchStaffIdRole,
 	patchTicketsTicketCode,
@@ -80,10 +78,7 @@ import {
 	postEventsIdValidators,
 	postEventsIdViewers,
 	postMasterQrs,
-	postMembershipPlans,
 	postMerchProducts,
-	postProducts,
-	postProductsIdStatus,
 	postSales,
 	postSalesIdAbandon,
 	postSalesIdCancel,
@@ -535,72 +530,6 @@ export function registerB2bWriteTools(
 	);
 
 	// ── Memberships ──────────────────────────────────────────────────────────
-	server.tool(
-		"plans_create",
-		"Creates a fan membership plan that buyers can subscribe to " +
-			"(POST /membership-plans): name, price and currency, billing cycle " +
-			"(MONTHLY, QUARTERLY, SEMIANNUAL, ANNUAL or LIFETIME, a one-time " +
-			"payment) and the " +
-			"benefits it grants (presale access, free ticket, discount, exclusive " +
-			"content, merch). `isActive: false` keeps it hidden from buyers. " +
-			"Requires ADMIN and Memberships in the plan (403 `FEATURE_LOCKED`); " +
-			"a paid price below the minimum answers 422 `VALIDATION_ERROR`.",
-		{
-			name: z.string(),
-			description: z.string().optional(),
-			price: z.number(),
-			currency: z.string(),
-			billingCycle: z.enum([
-				"MONTHLY",
-				"QUARTERLY",
-				"SEMIANNUAL",
-				"ANNUAL",
-				"LIFETIME",
-			]),
-			benefitPresale: z.boolean(),
-			benefitFreeTicket: z.boolean(),
-			benefitDiscount: z.boolean(),
-			benefitExclusiveContent: z.boolean(),
-			benefitMerch: z.boolean(),
-			isActive: z.boolean(),
-			sortOrder: z
-				.number()
-				.int()
-				.min(0)
-				.default(0)
-				.describe("Sort order in the plan list"),
-		},
-		write("plans_create", { destructive: false }),
-		async (body) => run(postMembershipPlans({ body, client })),
-	);
-	server.tool(
-		"plans_update",
-		"Edits a fan membership plan; absent fields are left untouched " +
-			"(PATCH /membership-plans/{id}). `isActive: false` hides it from " +
-			"buyers. Requires ADMIN and " +
-			"Memberships in the plan (403 `FEATURE_LOCKED`); a paid price below " +
-			"the minimum answers 422 `VALIDATION_ERROR`.",
-		{
-			id: z.string().describe("Plan id"),
-			name: z.string().optional(),
-			description: z.string().nullish(),
-			price: z.number().min(0).optional(),
-			currency: z.string().optional(),
-			billingCycle: z
-				.enum(["MONTHLY", "QUARTERLY", "SEMIANNUAL", "ANNUAL", "LIFETIME"])
-				.optional(),
-			benefitPresale: z.boolean().optional(),
-			benefitFreeTicket: z.boolean().optional(),
-			benefitDiscount: z.boolean().optional(),
-			benefitExclusiveContent: z.boolean().optional(),
-			benefitMerch: z.boolean().optional(),
-			isActive: z.boolean().optional(),
-			sortOrder: z.number().int().min(0).optional(),
-		},
-		write("plans_update", { destructive: false }),
-		async ({ id, ...body }) =>
-			run(patchMembershipPlansId({ path: { id }, body, client })),
-	);
 	server.tool(
 		"plans_delete",
 		`Deletes a membership plan (DELETE /membership-plans/{id}).${CONFIRM}`,
@@ -1589,251 +1518,8 @@ export function registerB2bWriteTools(
 	);
 
 	// ── Digital products and courses (contract 1.30) ─────────────────────────
-	// Same rules as the dashboard's product wizard; writes need ADMIN and an
-	// event-scoped key gets 403. Files and lesson videos cannot be uploaded
-	// through the API: the body only references assets already uploaded in the
-	// dashboard. The course tree is modelled as the contract defines it
-	// (ProductModuleInput → ProductLessonInput → resources / quiz).
-	const productResource = z.object({
-		id: z
-			.string()
-			.nullish()
-			.describe("Id of a saved resource; absent/null creates a new one"),
-		kind: z.enum(["FILE", "LINK"]),
-		label: z.string(),
-		url: z.string().nullish().describe("LINK only: http(s) URL"),
-		filePath: z
-			.string()
-			.nullish()
-			.describe(
-				"FILE only: path of a file already uploaded in the dashboard " +
-					"(private product files bucket, under this workspace)",
-			),
-		fileName: z.string().nullish(),
-		fileSize: z.number().int().nullish().describe("Bytes"),
-	});
-	const productQuiz = z.object({
-		questions: z.array(
-			z.object({
-				id: z.string(),
-				prompt: z.string(),
-				options: z.array(z.object({ id: z.string(), text: z.string() })),
-				correctOptionId: z
-					.string()
-					.describe("`id` of the correct option of this question"),
-			}),
-		),
-		passScore: z.number().int().describe("Minimum score to pass, 0–100"),
-		showAnswers: z.boolean(),
-	});
-	const productLesson = z.object({
-		id: z
-			.string()
-			.nullish()
-			.describe(
-				"Id of a saved lesson; absent/null creates a new one. Keep ids on " +
-					"edit so buyers keep their progress",
-			),
-		title: z.string(),
-		description: z.string().nullish(),
-		isLive: z.boolean(),
-		content: z.enum(["VIDEO", "FILE", "TEXT", "QUIZ"]),
-		body: z.string().nullish().describe("Markdown; TEXT lessons only"),
-		thumbnailUrl: z.string().nullish(),
-		videoId: z
-			.string()
-			.nullish()
-			.describe(
-				"VIDEO lessons only: id of a course video already uploaded in the " +
-					"dashboard (videos cannot be uploaded through the API)",
-			),
-		fileName: z.string().nullish(),
-		filePath: z
-			.string()
-			.nullish()
-			.describe(
-				"FILE lessons: path of a file already uploaded in the dashboard",
-			),
-		resources: z
-			.array(productResource)
-			.optional()
-			.describe("Absent keeps the saved resources; [] removes them all"),
-		isPreview: z
-			.boolean()
-			.optional()
-			.describe(
-				"Free preview on the public page (VIDEO/TEXT only, max one per " +
-					"module). Absent keeps the saved value",
-			),
-		quiz: productQuiz.nullish().describe("QUIZ lessons only"),
-	});
-	const productModule = z.object({
-		id: z
-			.string()
-			.nullish()
-			.describe("Id of a saved module; absent/null creates a new one"),
-		title: z.string(),
-		description: z.string().nullish(),
-		unlockAfterDays: z
-			.number()
-			.int()
-			.nullish()
-			.describe("Drip by days after purchase (unlockMode DAYS)"),
-		unlockAt: z
-			.string()
-			.nullish()
-			.describe("Drip by date, ISO 8601 with offset (unlockMode DATE)"),
-		lessons: z.array(productLesson),
-	});
-	const productFields = {
-		coverImageUrl: z.string().nullable(),
-		price: z.number().describe("COP: integer. USD: up to 2 decimals"),
-		currency: z.enum(["COP", "USD"]),
-		access: z.enum(["PUBLIC", "SUBSCRIBERS"]),
-		includedInMembership: z
-			.boolean()
-			.describe("Members of the workspace get it at no cost"),
-		fileName: z.string().nullable(),
-		filePath: z
-			.string()
-			.nullable()
-			.describe(
-				"DOWNLOADABLE only (required there): path of a file already " +
-					"uploaded in the dashboard (private product files bucket, under " +
-					"this workspace)",
-			),
-		sampleName: z.string().nullable(),
-		samplePath: z
-			.string()
-			.nullable()
-			.describe(
-				"Free sample: path of a file already uploaded in the dashboard",
-			),
-		courseMeta: z
-			.object({
-				learn: z
-					.array(z.string())
-					.optional()
-					.describe('"What you will learn": empty, or 3 to 8 items'),
-				audience: z.string().nullish(),
-				requirements: z.string().nullish(),
-				level: z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]).nullish(),
-			})
-			.nullish()
-			.describe("COURSE only. Absent keeps the saved one; null clears it"),
-		unlockMode: z
-			.enum(["OPEN", "SEQUENTIAL", "DAYS", "DATE"])
-			.optional()
-			.describe(
-				"COURSE drip rule. Absent keeps the saved one (OPEN on create)",
-			),
-	};
-	const UPLOADS =
-		" Files and lesson videos cannot be uploaded through the API: upload " +
-		"them in the dashboard first and reference them here (`filePath`, " +
-		"`samplePath`, lesson `videoId`/`filePath`, FILE resources).";
-	const PRODUCT_ERRORS =
-		" Errors: 400 `BAD_REQUEST` (a dashboard rule failed; `error.message` " +
-		"says which), 400 `INVALID_FILE` (a path outside this workspace's " +
-		"product files folder).";
-	server.tool(
-		"products_create",
-		"Creates a digital product or course, as DRAFT unless `publish: true` " +
-			"(POST /products). A DOWNLOADABLE needs `fileName`/`filePath`; a " +
-			"COURSE needs `modules` with at least one module holding one lesson " +
-			"(modules → lessons → resources / quiz). Requires ADMIN. Returns the " +
-			`full product.${UPLOADS}${PRODUCT_ERRORS}`,
-		{
-			type: z.enum(["DOWNLOADABLE", "COURSE"]),
-			name: z.string(),
-			description: z.string().default(""),
-			...productFields,
-			coverImageUrl: productFields.coverImageUrl.default(null),
-			currency: productFields.currency.default("COP"),
-			access: productFields.access.default("PUBLIC"),
-			includedInMembership: productFields.includedInMembership.default(false),
-			fileName: productFields.fileName.default(null),
-			filePath: productFields.filePath.default(null),
-			sampleName: productFields.sampleName.default(null),
-			samplePath: productFields.samplePath.default(null),
-			modules: z
-				.array(productModule)
-				.default([])
-				.describe("COURSE only: at least one module with one lesson"),
-			publish: z
-				.boolean()
-				.default(false)
-				.describe("true creates it PUBLISHED; default DRAFT"),
-		},
-		// openWorld: `publish: true` puts the product on the public storefront.
-		write("products_create", { destructive: false, openWorld: true }),
-		async (body) => run(postProducts({ body, client })),
-	);
-	server.tool(
-		"products_update",
-		"Updates a digital product or course; absent fields keep their saved " +
-			"value (PATCH /products/{id}). ⚠️ `modules`, when sent, REPLACES THE " +
-			"WHOLE COURSE TREE: modules, lessons and resources are matched by " +
-			"`id` and every one missing from the list is deleted, with the " +
-			"buyers' progress on it. Read the course with `products_get` " +
-			"right before and send the full tree back with its ids. Omit " +
-			"`modules` to edit only product fields: the course tree is left " +
-			"untouched. Changing `type` or `unlockMode` requires `modules` " +
-			"(400 `MODULES_REQUIRED`). New lessons on a published course with buyers " +
-			"notify them, like the dashboard. Requires ADMIN. Returns the full " +
-			`product.${UPLOADS}${PRODUCT_ERRORS} 409 \`COURSE_CHANGED\` (the ` +
-			"course changed concurrently: read it again and retry).",
-		{
-			id: z.string().describe("Product id"),
-			type: z.enum(["DOWNLOADABLE", "COURSE"]).optional(),
-			name: z.string().optional(),
-			description: z.string().optional(),
-			coverImageUrl: productFields.coverImageUrl.optional(),
-			price: productFields.price.optional(),
-			currency: productFields.currency.optional(),
-			access: productFields.access.optional(),
-			includedInMembership: productFields.includedInMembership.optional(),
-			fileName: productFields.fileName.optional(),
-			filePath: productFields.filePath.optional(),
-			sampleName: productFields.sampleName.optional(),
-			samplePath: productFields.samplePath.optional(),
-			modules: z
-				.array(productModule)
-				.optional()
-				.describe(
-					"FULL course tree; replaces the saved one (missing ids are " +
-						"deleted). Absent keeps the saved tree",
-				),
-			courseMeta: productFields.courseMeta,
-			unlockMode: productFields.unlockMode,
-		},
-		// destructive: sending `modules` deletes whatever the list leaves out.
-		// openWorld: new lessons on a published course queue a buyer notification.
-		write("products_update", { destructive: true, openWorld: true }),
-		async ({ id, ...body }) =>
-			run(patchProductsId({ path: { id }, body, client })),
-	);
-	server.tool(
-		"products_set_status",
-		"Publishes (PUBLISHED) or unpublishes (DRAFT) a digital product or " +
-			"course; sending the current status is a no-op " +
-			"(POST /products/{id}/status). Publishing re-checks the plan for " +
-			"live lessons (403 `LIVE_LESSONS_PLAN_REQUIRED`). Requires ADMIN.",
-		{
-			id: z.string().describe("Product id"),
-			status: z.enum(["DRAFT", "PUBLISHED"]),
-		},
-		// openWorld: PUBLISHED lists it on the public storefront for sale.
-		// destructive: DRAFT pulls it from public access, and the plan check
-		// on PUBLISHED can block putting it back (OpenAI review, 6.3).
-		write("products_set_status", {
-			destructive: true,
-			idempotent: true,
-			openWorld: true,
-		}),
-		async ({ id, status }) =>
-			run(postProductsIdStatus({ path: { id }, body: { status }, client })),
-	);
+	// Creating, editing and publishing products is not exposed (OpenAI plugin
+	// review 5.1-5.2: digital goods); only reads and delete remain.
 	server.tool(
 		"products_delete",
 		"Deletes a digital product or course: it disappears from the dashboard, " +
@@ -1848,7 +1534,7 @@ export function registerB2bWriteTools(
 	// Same rules as the dashboard's Content screen; writes need ADMIN and an
 	// event-scoped key gets 403. Uploading a video is not possible through the
 	// API (the Mux direct upload needs a browser); course lesson videos are
-	// managed from their course (`products_update`) and answer 404 here.
+	// managed from their course in the dashboard and answer 404 here.
 	const STREAM_KEY_SECRET =
 		" 🔒 SECRET: `streamKey` lets whoever has it broadcast on this stream in " +
 		"the organization's name. Hand it to the human only if they explicitly " +

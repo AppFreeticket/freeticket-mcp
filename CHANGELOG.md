@@ -9,6 +9,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 - `sales_refund`. OpenAI's plugin review (5.1-5.2) rejects tools that move
   money back to buyers; refunds stay in the dashboard, `/api/v1` and the CLI.
   `postSalesIdRefund` is listed in the coverage exclusions with that reason.
+- `products_create`, `products_update`, `products_set_status`, `plans_create`,
+  `plans_update` and the `course-builder` skill. The same review bars
+  plugins that facilitate selling digital goods (courses, downloads,
+  memberships). Reads and deletes stay; creating, editing and publishing
+  stay in the dashboard, `/api/v1` and the CLI.
 
 ### Fixed
 - `products_set_status` is `destructiveHint: true`: DRAFT withdraws the

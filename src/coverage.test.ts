@@ -47,6 +47,18 @@ const EXCLUDED: Record<string, string> = {
 	// stay in the dashboard, the API and the CLI.
 	postSalesIdRefund:
 		"refunds are rejected by the ChatGPT plugin review — dashboard/CLI only",
+	// Creating, editing or publishing paid digital products (courses, downloads)
+	// and membership plans: OpenAI's plugin review (5.1-5.2) bars plugins that
+	// facilitate selling digital goods. Dashboard, API and CLI keep them.
+	postProducts: "selling digital goods is barred by the ChatGPT plugin review",
+	patchProductsId:
+		"selling digital goods is barred by the ChatGPT plugin review",
+	postProductsIdStatus:
+		"selling digital goods is barred by the ChatGPT plugin review",
+	postMembershipPlans:
+		"selling memberships is barred by the ChatGPT plugin review",
+	patchMembershipPlansId:
+		"selling memberships is barred by the ChatGPT plugin review",
 	// Device flow mechanics: used by the embedded AS (src/handler.ts), not by an
 	// agent. Exposing it as a tool would hand the model the login flow.
 	postAuthDeviceCode: "device flow — handled by the AS inside the mcp",

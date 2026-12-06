@@ -33,7 +33,6 @@ API key or header goes in the plugin.
 | `/freeticket:publish-event` | Venue → event → dates → ticket types → optional member presale and lineup → publish now or schedule. |
 | `/freeticket:show-day-close` | Live attendance, access-close record, capacity vs. sold, revenue, stuck payments, attendee export and settlement status for one date. |
 | `/freeticket:community-moderation` | Reported comments, member posts awaiting review, bans and meetup RSVP requests, one approved action at a time. |
-| `/freeticket:course-builder` | Create or edit a course or downloadable product (modules, lessons, quizzes, drip) keeping lesson ids, then publish. |
 
 Files: [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) (version kept
 equal to `package.json` by `src/plugin.test.ts`),
@@ -221,7 +220,7 @@ and ask for confirmation.
 | Sales | `sales_list` · `sales_get` · `sales_tickets` · `sales_attempts` · `sales_payment_intents` | `sales_create` · `sales_abandon` · `sales_cancel` · `sales_transfer` · `sales_recipient_update` |
 | Door | `reports_live_attendance` · `event_dates_access_close_status` · `events_validators_list` | `event_dates_access_close_sign` · `events_validators_add` |
 | Event viewers (read-only stats) | `events_viewers_list` | `events_viewers_add` · `events_viewers_delete` |
-| Memberships | `plans_list` · `plans_get` · `plans_subscribers` | `plans_create` · `plans_update` · `plans_delete` · `subscriptions_cancel` |
+| Memberships | `plans_list` · `plans_get` · `plans_subscribers` | `plans_delete` · `subscriptions_cancel` (creating and editing plans: dashboard or CLI) |
 | Commercial | `discounts_list` · `webhooks_list` · `venues_list` · `venues_get` · `staff_list` · `staff_get` | `discounts_create` · `discounts_update` · `discounts_delete` · `webhooks_create` · `webhooks_update` · `webhooks_delete` · `venues_create` · `venues_update` · `venues_delete` · `staff_create` · `staff_update_role` · `staff_access_set` · `staff_resend_invite` · `staff_delete` |
 | Reports | `reports_summary` · `reports_by_event` · `reports_timeseries` · `reports_inventory` · `reports_financials` · `reconciliation` | — |
 | Settlements (EVENT and MEMBERSHIP, `kind`) | `settlements_list` · `settlements_get` · `settlements_document` · `settlements_proof` | — |
@@ -237,7 +236,7 @@ and ask for confirmation.
 | Community channels | — | `content_channels_list` (lists, but its first call creates the default channels, so it is not a read) · `content_channels_create` · `content_channels_update` · `content_channels_reorder` · `content_channels_archive` |
 | Community moderation | `content_moderation_queue` · `content_moderation_bans` · `content_member_posts_list` | `content_comments_hide` · `content_comments_unhide` · `content_comments_ignore_reports` · `content_member_posts_approve` · `content_member_posts_reject` · `content_member_posts_remove` · `content_members_ban` · `content_members_unban` |
 | Community meetups | `content_meetups_list` · `content_meetups_get` | `content_meetups_create` · `content_meetups_update` · `content_meetups_publish` · `content_meetups_cancel` · `content_meetups_rsvp_review` · `content_meetups_attendance` |
-| Digital products and courses | `products_list` · `products_get` | `products_create` · `products_update` (with `modules` replaces the whole course tree) · `products_set_status` · `products_delete` |
+| Digital products and courses | `products_list` · `products_get` | `products_delete` (creating, editing and publishing: dashboard or CLI) |
 | Videos, series and lives (Mux) | `content_series_list` · `content_lives_chat` | `content_videos_update` · `content_videos_set_published` · `content_videos_set_series` · `content_videos_delete` · `content_series_create` · `content_series_update` · `content_series_set_published` · `content_series_delete` · `content_lives_create` 🔒 · `content_lives_update` · `content_lives_reset_key` 🔒 · `content_lives_delete` |
 | Website and profile | `website_get` · `site_get` (the workspace's own headless site, when it has one) · `organization_profile_get` | `website_put` (full replace, destructive) · `website_set_published` · `organization_update` · `organization_analytics_update` · `organization_profile_update` |
 | Ticket templates | `ticket_templates_list` | `ticket_templates_create` · `ticket_templates_update` · `ticket_templates_delete` · `ticket_templates_instantiate` |
