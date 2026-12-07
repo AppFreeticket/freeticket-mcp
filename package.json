@@ -10,7 +10,7 @@
 		"events",
 		"ai-agents"
 	],
-	"homepage": "https://github.com/AppFreeticket/freeticket-mcp#readme",
+	"homepage": "https://docs.appfreeticket.com/mcp",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
