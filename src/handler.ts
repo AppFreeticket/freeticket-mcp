@@ -41,6 +41,10 @@
  *                     401 at once, as before 0.24.0 (kill switch for a client
  *                     that cannot sign in on a tool call)
  *   MCP_ANON_RPM      anonymous requests per minute per IP (default 120)
+ *   POSTHOG_PROJECT_TOKEN
+ *                     PostHog project token: turns on mcp_session_initialized
+ *                     and mcp_tool_called (src/telemetry.ts). Unset → no-op
+ *   POSTHOG_HOST      PostHog ingestion host (default https://us.i.posthog.com)
  *   OPENAI_APPS_CHALLENGE
  *                     domain-verification token issued by the OpenAI plugin
  *                     submission portal, served as plain text at
@@ -51,6 +55,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { type Creds, normalizeApiUrl } from "./api";
 import { FAVICON_SVG } from "./brand";
+import { type ClientTag, clientHeaders, clientInfo } from "./client-headers";
 import {
 	ACCESS_PREFIX,
 	ACCESS_TTL,
@@ -75,6 +80,16 @@ import {
 	wantsReadOnly,
 } from "./oauth";
 import { buildServer, toolNames } from "./server";
+import {
+	analyticsFromEnv,
+	captureSessionInitialized,
+	decodeSession,
+	distinctIdFor,
+	encodeSession,
+	initializeParams,
+	newSession,
+	type SessionTelemetry,
+} from "./telemetry";
 
 const API_URL = normalizeApiUrl(
 	process.env.FT_API_URL ?? "https://admin.appfreeticket.com",
@@ -89,6 +104,10 @@ const EXTERNAL_ISSUER = process.env.FT_OAUTH_ISSUER?.replace(/\/$/, "");
  * portal compares the bytes.
  */
 const OPENAI_APPS_CHALLENGE = process.env.OPENAI_APPS_CHALLENGE?.trim();
+/** PostHog sink; undefined (nothing captured) without POSTHOG_PROJECT_TOKEN. */
+const ANALYTICS = analyticsFromEnv();
+/** X-FT-* headers for the calls made outside an MCP session (OAuth steps). */
+const HTTP_HEADERS = clientHeaders({ transport: "http" });
 const TOKEN_SECRET =
 	process.env.MCP_TOKEN_SECRET?.trim() ||
 	(() => {
@@ -338,6 +357,7 @@ async function checkKey(
 ): Promise<KeyCheck> {
 	const r = await fetch(`${API_URL}/api/v1/me`, {
 		headers: {
+			...HTTP_HEADERS,
 			Authorization: `Bearer ${apiKey}`,
 			...(workspaceId ? { "X-Workspace-Id": workspaceId } : {}),
 		},
@@ -424,7 +444,7 @@ async function startDeviceFlow(
 ): Promise<DeviceStart | undefined> {
 	const r = await fetch(`${API_URL}/api/v1/auth/device/code`, {
 		method: "POST",
-		headers: { "content-type": "application/json" },
+		headers: { ...HTTP_HEADERS, "content-type": "application/json" },
 		body: "{}",
 	}).catch(() => null);
 	if (!r?.ok) return undefined;
@@ -446,8 +466,36 @@ async function handleMcp(
 	body: unknown,
 	opts: { listProtected?: boolean } = {},
 ): Promise<void> {
+	// Stateless, so the client's identity rides in the session id we hand out
+	// on initialize (see McpSession in src/telemetry.ts).
+	const init = initializeParams(body);
+	const session = init
+		? newSession(clientInfo(init.clientInfo))
+		: (decodeSession(req.headers["mcp-session-id"]) ?? newSession({}));
+	const client: ClientTag = {
+		transport: "http",
+		name: session.name,
+		version: session.version,
+	};
+	const telemetry: SessionTelemetry | undefined = ANALYTICS && {
+		analytics: ANALYTICS,
+		client,
+		distinctId: distinctIdFor(creds.apiKey, session.id),
+		auth: creds.apiKey ? "authenticated" : "anonymous",
+		...(creds.workspaceId ? { workspaceId: creds.workspaceId } : {}),
+	};
+	if (init) {
+		res.setHeader("mcp-session-id", encodeSession(session));
+		if (telemetry)
+			await captureSessionInitialized(telemetry, {
+				protocolVersion: init.protocolVersion,
+				endpoint: new URL(req.url ?? "/", "http://localhost").pathname,
+				readOnly: !!creds.readOnly,
+				customerSession: !!creds.customerSession,
+			});
+	}
 	// Stateless: new server + transport per request, closed when done.
-	const mcp = buildServer(creds, opts);
+	const mcp = buildServer({ ...creds, client }, { ...opts, telemetry });
 	const transport = new StreamableHTTPServerTransport({
 		sessionIdGenerator: undefined,
 		enableJsonResponse: true,
@@ -676,7 +724,7 @@ export async function handleHttp(
 				return json(res, 400, { error: "invalid_request" });
 			const r = await fetch(`${API_URL}/api/v1/auth/device/token`, {
 				method: "POST",
-				headers: { "content-type": "application/json" },
+				headers: { ...HTTP_HEADERS, "content-type": "application/json" },
 				body: JSON.stringify({
 					device_code: body.device_code,
 					grant_type: "urn:ietf:params:oauth:grant-type:device_code",

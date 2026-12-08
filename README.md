@@ -185,6 +185,11 @@ cold start), `FT_API_URL` (optional, defaults to production), `MCP_PUBLIC_URL`
 (optional — derived from the Host header). The resulting connector URL is
 `https://<project>.vercel.app/mcp`.
 
+Product analytics (optional, hosted server only): `POSTHOG_PROJECT_TOKEN` (the
+PostHog project token; unset → nothing is captured) and `POSTHOG_HOST`
+(default `https://us.i.posthog.com`). See [Telemetry](#telemetry) and
+[`.env.example`](.env.example).
+
 ### Domain verification (OpenAI plugin directory)
 
 The submission portal issues a token and fetches it back as plain text from
@@ -351,6 +356,47 @@ acknowledgement gains nothing from a table, and drawing one suggests there is
 data where there is not. `src/ui.test.ts` mounts the real view in jsdom and
 fails if a new list registers without `_meta.ui`, if the host manages to
 override the branding, or if an API payload renders unescaped.
+
+## Telemetry
+
+**Headers to free-admin (stdio and HTTP).** Every call to the FreeTicket API
+carries who is calling, so free-admin can tell the MCP apart from the `ft` CLI
+and see which AI client is connected:
+
+| Header | Value |
+|---|---|
+| `X-FT-Client` | `mcp` |
+| `X-FT-Client-Name` | the MCP client's `clientInfo.name` from `initialize` (e.g. `claude-ai`, `ChatGPT`, `cursor-vscode`), ASCII, max 64 |
+| `X-FT-Client-Version` | the MCP client's `clientInfo.version`, max 32 |
+| `X-FT-Server-Version` | this server's version |
+| `X-FT-Transport` | `http` or `stdio` |
+
+The hosted server is stateless, so it hands out an `Mcp-Session-Id` on
+`initialize` that encodes the client name/version plus a random id; clients
+echo it on later requests (Streamable HTTP), which is how the name reaches
+each tool call. A client that drops it still works; its calls are reported as
+`unknown`. It is not a credential.
+
+**PostHog (hosted HTTP server only).** With `POSTHOG_PROJECT_TOKEN` set,
+`mcp.appfreeticket.com` captures two events with `posthog-node`. Over stdio
+(your machine) nothing is captured, token or not.
+
+- `mcp_session_initialized`: `mcp_client_name`, `mcp_client_version`,
+  `protocol_version`, `layer` (`public` anonymous / `b2b` authenticated),
+  `auth` (`anonymous` / `authenticated`), `endpoint` (`/mcp` or
+  `/mcp/public`), `read_only`, `customer_session`, `server_version`,
+  `transport`, `workspace_id` (when the connection is pinned to one).
+- `mcp_tool_called`: `tool`, `layer` (`public` / `b2b` / `customer` /
+  `admin`, from the tool prefix), `mcp_client_name`, `mcp_client_version`,
+  `server_version`, `transport`, `auth`, `ok`, `error_code` (the API's
+  `error.code` when the call failed), `duration_ms`, `workspace_id` (when
+  pinned).
+
+Tool arguments and results are **never** captured. The distinct id is a
+one-way hash of the connection's API key (authenticated) or the random MCP
+session id (anonymous); person profiles are off
+(`$process_person_profile: false`). Each event is awaited before the response
+is written (Vercel may freeze the function right after), capped at 1.5 s.
 
 ## Support and privacy
 
