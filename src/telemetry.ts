@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import type {
 	McpServer,
 	RegisteredTool,
 } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { waitUntil } from "@vercel/functions";
 import {
 	type ClientInfo,
 	type ClientTag,
@@ -51,8 +52,50 @@ export interface Analytics {
 	): Promise<void>;
 }
 
-/** How long a capture may hold the response before it is dropped. */
-export const CAPTURE_TIMEOUT_MS = 1500;
+/**
+ * Hard cap on one capture, retries included. It runs after the response (see
+ * `track`), so it never adds latency; it only bounds how long the function is
+ * kept alive for it, well inside vercel.json's maxDuration (60 s).
+ */
+export const CAPTURE_TIMEOUT_MS = 5000;
+/** posthog-node per-request timeout and retries: 2 s × (1 + 1) + 0.5 s delay. */
+const POSTHOG_OPTS = {
+	flushAt: 1,
+	flushInterval: 0,
+	requestTimeout: 2000,
+	fetchRetryCount: 1,
+	fetchRetryDelay: 500,
+};
+
+/** Captures still in flight (tests await them through `settleCaptures`). */
+const pending = new Set<Promise<void>>();
+
+/**
+ * Runs a capture AFTER the response: never awaited by the request path.
+ * `waitUntil` (@vercel/functions) keeps the Vercel function alive until it
+ * settles; outside Vercel it is a no-op and the promise simply runs on. A
+ * capture that throws or rejects is swallowed, one that hangs is dropped after
+ * CAPTURE_TIMEOUT_MS: analytics never breaks or pins a call.
+ */
+export function track(fn: () => Promise<void>): void {
+	const p: Promise<void> = Promise.race([
+		Promise.resolve().then(fn),
+		timeout(CAPTURE_TIMEOUT_MS),
+	])
+		.catch(() => {})
+		.finally(() => pending.delete(p));
+	pending.add(p);
+	try {
+		waitUntil(p);
+	} catch {
+		// No request context: the promise still runs.
+	}
+}
+
+/** Resolves once every capture started so far has settled. */
+export async function settleCaptures(): Promise<void> {
+	while (pending.size) await Promise.all([...pending]);
+}
 
 function timeout(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms).unref?.());
@@ -61,11 +104,9 @@ function timeout(ms: number): Promise<void> {
 /**
  * The PostHog sink, or undefined (no-op) without POSTHOG_PROJECT_TOKEN.
  *
- * Serverless: the Vercel function may freeze as soon as the response ends, so
- * every event is sent with `captureImmediate` and AWAITED before the response
- * is written, capped at CAPTURE_TIMEOUT_MS so PostHog being slow never holds a
- * tool call for longer than that. posthog-node is imported lazily: stdio never
- * loads it.
+ * Serverless: every event is sent with `captureImmediate` from `track`, i.e.
+ * after the response, kept alive by `waitUntil` and capped at
+ * CAPTURE_TIMEOUT_MS. posthog-node is imported lazily: stdio never loads it.
  */
 export function analyticsFromEnv(
 	env: Record<string, string | undefined> = process.env,
@@ -86,8 +127,7 @@ export function analyticsFromEnv(
 		async capture(event, distinctId, properties) {
 			try {
 				client ??= import("posthog-node").then(
-					({ PostHog }) =>
-						new PostHog(token, { host, flushAt: 1, flushInterval: 0 }),
+					({ PostHog }) => new PostHog(token, { host, ...POSTHOG_OPTS }),
 				);
 				const ph = await client;
 				await Promise.race([
@@ -95,7 +135,9 @@ export function analyticsFromEnv(
 					timeout(CAPTURE_TIMEOUT_MS),
 				]);
 			} catch {
-				// Analytics never breaks a tool call.
+				// Analytics never breaks a tool call. A failed import is retried
+				// on the next capture rather than cached as a rejection.
+				client = undefined;
 			}
 		},
 	};
@@ -113,17 +155,20 @@ export interface SessionTelemetry {
 /**
  * The PostHog distinct id. The sealed OAuth token carries the API key, not the
  * FreeTicket user id (getting it would cost a /me call per request), so an
- * authenticated session is identified by a one-way hash of its key: stable
- * across the connection's requests, never reversible to the key. Anonymous
+ * authenticated session is identified by an HMAC of its key keyed with
+ * MCP_TOKEN_SECRET: stable across the connection's requests, and neither
+ * reversible nor brute-forceable without the server secret. These ids do not
+ * join with free-admin's own persons (accepted for now). Anonymous
  * sessions use the random id of their MCP session. Person profiles are off
  * for both (`$process_person_profile: false`).
  */
 export function distinctIdFor(
 	apiKey: string | undefined,
 	sessionId: string,
+	secret: string,
 ): string {
 	if (apiKey)
-		return `mcp_key_${createHash("sha256").update(apiKey).digest("hex").slice(0, 24)}`;
+		return `mcp_key_${createHmac("sha256", secret).update(apiKey).digest("hex").slice(0, 24)}`;
 	return `mcp_anon_${sessionId}`;
 }
 
@@ -181,14 +226,17 @@ export function instrumentTools(
 				failed = true;
 			}
 			const code = failed ? "exception" : errorCode(result);
-			await t.analytics.capture("mcp_tool_called", t.distinctId, {
+			const properties = {
 				...baseProps(t),
 				tool: name,
 				layer: toolLayer(name),
 				ok: code === undefined,
 				...(code ? { error_code: code } : {}),
 				duration_ms: Math.round(performance.now() - start),
-			});
+			};
+			track(() =>
+				t.analytics.capture("mcp_tool_called", t.distinctId, properties),
+			);
 			if (failed) throw thrown;
 			return result;
 		};
@@ -223,16 +271,19 @@ export function captureSessionInitialized(
 		readOnly: boolean;
 		customerSession: boolean;
 	},
-): Promise<void> {
-	if (t.client.transport !== "http") return Promise.resolve();
-	return t.analytics.capture("mcp_session_initialized", t.distinctId, {
+): void {
+	if (t.client.transport !== "http") return;
+	const properties = {
 		...baseProps(t),
 		protocol_version: sanitize(extra.protocolVersion, 32) ?? null,
 		layer: t.auth === "authenticated" ? "b2b" : "public",
 		endpoint: extra.endpoint,
 		read_only: extra.readOnly,
 		customer_session: extra.customerSession,
-	});
+	};
+	track(() =>
+		t.analytics.capture("mcp_session_initialized", t.distinctId, properties),
+	);
 }
 
 // ── MCP session id ─────────────────────────────────────────────────────────

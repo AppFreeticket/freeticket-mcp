@@ -46,10 +46,22 @@ describe("clientHeaders", () => {
 			version: "9".repeat(80),
 		});
 		expect(h["X-FT-Client-Name"]).toHaveLength(64);
-		expect(h["X-FT-Client-Name"]).toMatch(/^Clent x+$/);
+		expect(h["X-FT-Client-Name"]).toMatch(/^Cl-ent x+$/);
 		expect(h["X-FT-Client-Version"]).toHaveLength(32);
 		// Header-safe: fetch would throw on a non-Latin-1 value.
 		expect(() => new Headers(h)).not.toThrow();
+	});
+
+	it("keeps only [A-Za-z0-9._ -], replacing the rest with '-' (free-admin's charset)", () => {
+		expect(
+			clientInfo({ name: "Claude Desktop/1.0 (mac)", version: "1.2.3+build" }),
+		).toEqual({ name: "Claude Desktop-1.0 -mac-", version: "1.2.3-build" });
+		expect(clientInfo({ name: "cursor-vscode_2.x" }).name).toBe(
+			"cursor-vscode_2.x",
+		);
+		expect(clientInfo({ name: 'a"b;c\r\nSet-Cookie: x' }).name).toBe(
+			"a-b-c Set-Cookie- x",
+		);
 	});
 
 	it("drops empty or non-string clientInfo fields", () => {

@@ -35,15 +35,17 @@ export const CLIENT_NAME_MAX = 64;
 export const CLIENT_VERSION_MAX = 32;
 
 /**
- * A header-safe value: printable ASCII only (fetch throws on anything outside
- * Latin-1, and a client name is untrusted input), whitespace collapsed,
- * truncated to `max`. Empty → undefined.
+ * A header-safe value: whitespace collapsed, then every character outside
+ * [A-Za-z0-9._ -] replaced with "-", truncated to `max`. Empty → undefined.
+ * Same charset free-admin accepts for these headers (it nulls anything else,
+ * free-admin#1423), so the PostHog `mcp_client_name` and free-admin's
+ * `api_request` agree; fetch would also throw on non-Latin-1 values.
  */
 export function sanitize(v: unknown, max: number): string | undefined {
 	if (typeof v !== "string") return undefined;
 	const s = v
 		.replace(/\s+/g, " ")
-		.replace(/[^\x20-\x7e]/g, "")
+		.replace(/[^A-Za-z0-9._ -]/g, "-")
 		.trim()
 		.slice(0, max)
 		.trim();

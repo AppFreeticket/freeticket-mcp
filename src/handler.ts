@@ -480,14 +480,15 @@ async function handleMcp(
 	const telemetry: SessionTelemetry | undefined = ANALYTICS && {
 		analytics: ANALYTICS,
 		client,
-		distinctId: distinctIdFor(creds.apiKey, session.id),
+		distinctId: distinctIdFor(creds.apiKey, session.id, TOKEN_SECRET),
 		auth: creds.apiKey ? "authenticated" : "anonymous",
 		...(creds.workspaceId ? { workspaceId: creds.workspaceId } : {}),
 	};
 	if (init) {
 		res.setHeader("mcp-session-id", encodeSession(session));
+		// Sent after the response (waitUntil), never awaited here.
 		if (telemetry)
-			await captureSessionInitialized(telemetry, {
+			captureSessionInitialized(telemetry, {
 				protocolVersion: init.protocolVersion,
 				endpoint: new URL(req.url ?? "/", "http://localhost").pathname,
 				readOnly: !!creds.readOnly,

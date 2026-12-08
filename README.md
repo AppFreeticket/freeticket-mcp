@@ -366,7 +366,7 @@ and see which AI client is connected:
 | Header | Value |
 |---|---|
 | `X-FT-Client` | `mcp` |
-| `X-FT-Client-Name` | the MCP client's `clientInfo.name` from `initialize` (e.g. `claude-ai`, `ChatGPT`, `cursor-vscode`), ASCII, max 64 |
+| `X-FT-Client-Name` | the MCP client's `clientInfo.name` from `initialize` (e.g. `claude-ai`, `ChatGPT`, `cursor-vscode`), `[A-Za-z0-9._ -]`, max 64 |
 | `X-FT-Client-Version` | the MCP client's `clientInfo.version`, max 32 |
 | `X-FT-Server-Version` | this server's version |
 | `X-FT-Transport` | `http` or `stdio` |
@@ -392,11 +392,16 @@ each tool call. A client that drops it still works; its calls are reported as
   `error.code` when the call failed), `duration_ms`, `workspace_id` (when
   pinned).
 
-Tool arguments and results are **never** captured. The distinct id is a
-one-way hash of the connection's API key (authenticated) or the random MCP
-session id (anonymous); person profiles are off
-(`$process_person_profile: false`). Each event is awaited before the response
-is written (Vercel may freeze the function right after), capped at 1.5 s.
+Tool arguments and results are **never** captured. The distinct id is an
+HMAC (keyed with `MCP_TOKEN_SECRET`) of the connection's API key
+(authenticated) or the random MCP session id (anonymous); person profiles are
+off (`$process_person_profile: false`). These ids do not join with the persons
+of free-admin's `api_request` event. Events are sent after the response, kept
+alive with `waitUntil` (`@vercel/functions`), with a 2 s request timeout, one
+retry and a 5 s hard cap, so they add no latency to a tool call.
+
+Client names and versions keep only `[A-Za-z0-9._ -]` (anything else becomes
+`-`), the charset free-admin accepts, so both sides report the same name.
 
 ## Support and privacy
 
