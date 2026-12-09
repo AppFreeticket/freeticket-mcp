@@ -190,7 +190,7 @@ export class RateLimiter {
 }
 /** Anonymous /mcp and /mcp/public. */
 const anonLimiter = new RateLimiter(ANON_RPM);
-/** Browser-driven OAuth steps: GET/POST /authorize, /device-start, /device-token
+/** Browser-driven OAuth steps: GET /authorize, /device-start, /device-token
  * (the page polls every 5 s, i.e. 12/min). */
 const consentLimiter = new RateLimiter(60);
 /** Device flows started per IP: each one holds a pending slot in free-admin,
