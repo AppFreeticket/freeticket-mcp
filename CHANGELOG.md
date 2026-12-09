@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 
 ## [Unreleased]
 
+### Added
+- Client telemetry. Every call to free-admin carries `X-FT-Client: mcp`,
+  `X-FT-Client-Name` / `X-FT-Client-Version` (the MCP client's `clientInfo`),
+  `X-FT-Server-Version` and `X-FT-Transport` (`http` | `stdio`). The hosted
+  server returns an `Mcp-Session-Id` on `initialize` so the client name
+  survives its stateless requests.
+- Hosted server only: PostHog events `mcp_session_initialized` and
+  `mcp_tool_called` (no tool arguments or results), on when
+  `POSTHOG_PROJECT_TOKEN` is set (`POSTHOG_HOST` optional). Never over stdio.
+
 ## [0.25.0] - 2026-12-06
 
 ### Removed

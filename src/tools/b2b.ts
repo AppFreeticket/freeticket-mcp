@@ -77,6 +77,7 @@ import {
 	getWebsite,
 	postMerchOrdersLookup,
 } from "../client/sdk.gen";
+import { clientHeaders } from "../client-headers";
 import { read, write } from "../tool-meta";
 import { uiTool } from "../ui";
 import {
@@ -180,6 +181,7 @@ async function signedDownload(creds: Creds, path: string) {
 		res = await fetch(`${creds.apiUrl}/api/v1${path}`, {
 			redirect: "manual",
 			headers: {
+				...clientHeaders(creds.client),
 				Authorization: `Bearer ${creds.apiKey}`,
 				...(creds.workspaceId ? { "X-Workspace-Id": creds.workspaceId } : {}),
 			},

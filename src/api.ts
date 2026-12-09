@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { type Client, createClient, createConfig } from "@hey-api/client-fetch";
+import { type ClientTag, withClientHeaders } from "./client-headers";
 
 /**
  * Credentials for one session. Over stdio they come from env and config; over
@@ -25,6 +26,11 @@ export interface Creds {
 	customerSession?: string;
 	/** Read-only connection (OAuth scope `read`): only readOnly tools register. */
 	readOnly?: boolean;
+	/**
+	 * The connecting MCP client and transport, sent to free-admin as the X-FT-*
+	 * headers on every call (src/client-headers.ts). Not a credential.
+	 */
+	client?: ClientTag;
 }
 
 interface CliFile {
@@ -112,14 +118,17 @@ export function credsFromEnv(): Creds {
 
 /** Isolated B2B client for one session (Bearer + workspace). */
 export function makeB2bClient(c: Creds): Client {
-	return createClient(
-		createConfig({
-			baseUrl: `${c.apiUrl}/api/v1`,
-			headers: {
-				Authorization: `Bearer ${c.apiKey}`,
-				...(c.workspaceId ? { "X-Workspace-Id": c.workspaceId } : {}),
-			},
-		}),
+	return withClientHeaders(
+		createClient(
+			createConfig({
+				baseUrl: `${c.apiUrl}/api/v1`,
+				headers: {
+					Authorization: `Bearer ${c.apiKey}`,
+					...(c.workspaceId ? { "X-Workspace-Id": c.workspaceId } : {}),
+				},
+			}),
+		),
+		c.client,
 	);
 }
 
@@ -130,26 +139,35 @@ export function makeB2bClient(c: Creds): Client {
  * would turn every call into a 403).
  */
 export function makeCustomerClient(c: Creds): Client {
-	return createClient(
-		createConfig({
-			baseUrl: `${c.apiUrl}/api/v1`,
-			headers: { "X-Customer-Session": c.customerSession ?? "" },
-		}),
+	return withClientHeaders(
+		createClient(
+			createConfig({
+				baseUrl: `${c.apiUrl}/api/v1`,
+				headers: { "X-Customer-Session": c.customerSession ?? "" },
+			}),
+		),
+		c.client,
 	);
 }
 
 /** Isolated public B2C client (no auth). Catalogue plus anonymous checkout. */
-export function makePublicClient(apiUrl: string): Client {
-	return createClient(createConfig({ baseUrl: `${apiUrl}/api/public` }));
+export function makePublicClient(apiUrl: string, tag?: ClientTag): Client {
+	return withClientHeaders(
+		createClient(createConfig({ baseUrl: `${apiUrl}/api/public` })),
+		tag,
+	);
 }
 
 /** Isolated superadmin client (SUPER_ADMIN session cookie). It never shares auth. */
 export function makeAdminClient(c: Creds): Client {
-	return createClient(
-		createConfig({
-			baseUrl: c.adminApiUrl ?? `${c.apiUrl}/api/admin`,
-			headers: { Cookie: `better-auth.session_token=${c.adminSession}` },
-		}),
+	return withClientHeaders(
+		createClient(
+			createConfig({
+				baseUrl: c.adminApiUrl ?? `${c.apiUrl}/api/admin`,
+				headers: { Cookie: `better-auth.session_token=${c.adminSession}` },
+			}),
+		),
+		c.client,
 	);
 }
 
