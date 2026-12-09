@@ -9,6 +9,7 @@ import {
 	makeCustomerClient,
 	makePublicClient,
 } from "./api";
+import { instrumentTools, type SessionTelemetry } from "./telemetry";
 import { registerAdminTools } from "./tools/admin";
 import { registerB2bTools } from "./tools/b2b";
 import { registerB2bWriteTools } from "./tools/b2b-writes";
@@ -16,8 +17,9 @@ import { registerCustomerTools } from "./tools/customer";
 import { registerCustomerCommunityTools } from "./tools/customer-community";
 import { registerPublicTools } from "./tools/public";
 import { registerUi } from "./ui";
+import { VERSION } from "./version";
 
-export const VERSION = "0.25.0";
+export { VERSION } from "./version";
 
 /**
  * A view of the server that drops every tool not annotated `readOnlyHint:
@@ -50,6 +52,11 @@ export interface BuildOptions {
 	 * Their calls never reach the SDK (src/handler.ts gates them first).
 	 */
 	listProtected?: boolean;
+	/**
+	 * Hosted HTTP only: emit `mcp_tool_called` for every tool call
+	 * (src/telemetry.ts). Absent over stdio and in tests → nothing is sent.
+	 */
+	telemetry?: SessionTelemetry;
 }
 
 /**
@@ -100,7 +107,10 @@ export function buildServer(creds: Creds, opts: BuildOptions = {}): McpServer {
 		{ name: "freeticket", version: VERSION },
 		{ instructions: INSTRUCTIONS },
 	);
-	const tools = creds.readOnly ? readOnlyView(server) : server;
+	const instrumented = opts.telemetry
+		? instrumentTools(server, opts.telemetry)
+		: server;
+	const tools = creds.readOnly ? readOnlyView(instrumented) : instrumented;
 
 	// The MCP Apps view. Always registered: the tools that use it point at it
 	// through `_meta.ui.resourceUri`, and a host without the extension just
@@ -108,7 +118,7 @@ export function buildServer(creds: Creds, opts: BuildOptions = {}): McpServer {
 	registerUi(server);
 
 	// Public B2C: no credentials, always available.
-	registerPublicTools(tools, makePublicClient(creds.apiUrl));
+	registerPublicTools(tools, makePublicClient(creds.apiUrl, creds.client));
 
 	if (creds.apiKey || opts.listProtected) {
 		const client = makeB2bClient(creds);

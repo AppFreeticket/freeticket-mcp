@@ -22,9 +22,13 @@
  */
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { credsFromEnv } from "./api";
+import type { ClientTag } from "./client-headers";
 import { buildServer } from "./server";
 
-const creds = credsFromEnv();
+// The client's name/version arrive with initialize, after the server is up:
+// the X-FT-* headers read them lazily from the SDK on each call.
+const client: ClientTag = { transport: "stdio" };
+const creds = { ...credsFromEnv(), client };
 if (!creds.apiKey) {
 	// No credential is not an error: the public B2C tools remain. For the
 	// B2B and admin tools, run `ft login` (or export FT_API_KEY).
@@ -35,5 +39,6 @@ if (!creds.apiKey) {
 }
 
 const server = buildServer(creds);
+client.info = () => server.server.getClientVersion();
 const transport = new StdioServerTransport();
 await server.connect(transport);
