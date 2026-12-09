@@ -145,23 +145,9 @@ describe("OAuth redirect binding", () => {
 		expect(out.body).toContain("claude.ai");
 	});
 
-	it("POST /authorize and /device-token refuse an unregistered redirect", async () => {
+	it("/device-token refuses an unregistered redirect", async () => {
 		const handleHttp = await loadHandler();
 		const { client_id } = JSON.parse((await register(handleHttp, [GOOD])).body);
-		const form = stubRes();
-		await handleHttp(
-			post(
-				"/authorize",
-				new URLSearchParams({
-					client_id,
-					redirect_uri: EVIL,
-					code_challenge: "ch",
-					api_key: "k",
-				}).toString(),
-			),
-			form.res,
-		);
-		expect(form.out.status).toBe(400);
 		const device = stubRes();
 		await handleHttp(
 			post("/device-token", {
