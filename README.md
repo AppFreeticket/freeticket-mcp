@@ -120,9 +120,9 @@ headers). Steps:
    and no workspace to pick: the connection reaches **every workspace your
    account does**. Tick **"Solo lectura"** on that page (or request OAuth
    scope `read`) for a read-only connection: only read tools are registered.
-   Under "Advanced options" there is still the manual form (an API key for CI
-   and a workspace field to tie the connection to a single tenant). The
-   superadmin cookie field is gone since 0.24.0: `admin_*` is stdio-only.
+   The page never asks for an API key (removed in the OpenAI app review): for
+   CI, or to tie a connection to a single workspace, use stdio with
+   `FT_API_KEY` / `FT_WORKSPACE_ID`. `admin_*` is stdio-only.
 4. Tokens: access 1 h, refresh 30 days rotated on every use, session capped at
    90 days from sign-in (refresh tokens issued before 0.24.0 get at most 30
    more days). Each refresh re-checks the API key with free-admin,

@@ -704,8 +704,7 @@ export async function handleHttp(
 			// connecting your account: the reads widen to every workspace the key
 			// reaches, and the writes land on the account's default one, which is
 			// what /api/v1 already does when X-Workspace-Id is absent. To bind a
-			// connection to a single tenant, use the advanced form's workspace
-			// field (or FT_WORKSPACE_ID over stdio).
+			// connection to a single tenant, use FT_WORKSPACE_ID over stdio.
 			//
 			// Read-only when the client asked for scope `read` OR the user ticked
 			// "Solo lectura" on /device (the key's own scope, read from /me). Either
@@ -728,64 +727,6 @@ export async function handleHttp(
 			return json(res, 200, {
 				redirect: redirectWithCode(redirectUri, code, state),
 			});
-		}
-
-		// Consent submit → sealed authorization code.
-		if (
-			req.method === "POST" &&
-			url.pathname === "/authorize" &&
-			!EXTERNAL_ISSUER
-		) {
-			const wait = consentLimiter.check(clientIp(req));
-			if (wait) return tooMany(res, wait, { error: "rate_limited" });
-			const form = asForm(await readBody(req));
-			const redirectUri = form.get("redirect_uri") ?? "";
-			const challenge = form.get("code_challenge") ?? "";
-			const redirect = checkRedirect(
-				form.get("client_id") ?? "",
-				redirectUri,
-				TOKEN_SECRET,
-			);
-			if (!redirect.ok || !challenge)
-				return json(res, 400, { error: "invalid_request" });
-			// The superadmin-cookie field is gone (0.24.0): a pasted session
-			// cookie is a bearer secret with no scope and no revocation of its own.
-			// admin_* stays on stdio until free-admin issues admin credentials
-			// through a device flow.
-			const apiKey = form.get("api_key")?.trim() ?? "";
-			const workspaceId = form.get("workspace_id")?.trim() ?? "";
-			const key = apiKey
-				? await checkKey(apiKey, workspaceId || undefined)
-				: ({ status: "invalid" } as const);
-			if (key.status !== "ok")
-				return html(
-					res,
-					consentPage(form, {
-						error: apiKey
-							? "The API key is not valid (GET /api/v1/me failed)."
-							: "Enter an API key.",
-						redirect,
-					}),
-				);
-			const code = mintCode(
-				{
-					apiKey,
-					workspaceId,
-					readOnly:
-						form.get("read_only") === "1" ||
-						wantsReadOnly(form.get("scope")) ||
-						key.scope === "read",
-				},
-				challenge,
-				redirectUri,
-				form.get("client_id") ?? "",
-			);
-			res
-				.writeHead(302, {
-					location: redirectWithCode(redirectUri, code, form.get("state")),
-				})
-				.end();
-			return;
 		}
 
 		// Token endpoint: authorization_code (with PKCE) and refresh_token.

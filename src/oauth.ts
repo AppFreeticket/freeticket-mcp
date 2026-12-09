@@ -6,7 +6,8 @@
  * authorize with PKCE → token. It cannot send custom headers or an API key.
  *
  * This module is the bridge: a consent page where the user signs in with their
- * FreeTicket account (device flow) or, for CI, pastes a B2B API key, and a
+ * FreeTicket account (device flow) — the only path: no credential is ever typed
+ * into this page (OpenAI app review 4.2) — and a
  * **stateless** token issuer — the token is the credential payload sealed with
  * AES-256-GCM under MCP_TOKEN_SECRET. There is no database and no client
  * registry; the server stores nothing.
@@ -285,8 +286,8 @@ const esc = (s: string) =>
  * /device-start): free-admin caps pending device flows per IP and sees this
  * server's egress IP for everybody, so starting one on every GET /authorize let
  * a handful of anonymous page loads lock every user out. The page polls
- * /device-token and redirects to the MCP client on its own. The manual
- * credentials form stays under "Advanced options" (CI). Copy in English.
+ * /device-token and redirects to the MCP client on its own. There is no manual
+ * API-key form: CI and scripts use stdio with FT_API_KEY. Copy in English.
  *
  * Design = free-admin tokens (globals.css): yellow #ffd500 on black
  * #070707, muted #717182, border #e0e0e0, radii 0.75rem card / 0.5rem button,
@@ -309,30 +310,6 @@ export function consentPage(
 				? `<br><small>The client identifies itself as “${esc(redirect.clientName)}”; that name is not verified.</small>`
 				: ""
 		}</div><div class="err">That destination is not a known client. Continue only if you started this connection.</div>`;
-	const hidden = [
-		"client_id",
-		"redirect_uri",
-		"state",
-		"code_challenge",
-		"scope",
-	]
-		.map(
-			(k) =>
-				`<input type="hidden" name="${k}" value="${esc(params.get(k) ?? "")}">`,
-		)
-		.join("\n      ");
-	const manualForm = `
-  <form method="post" action="/authorize">
-    <p>Paste your credentials; they are sealed inside the token and this server does not store them.</p>
-    ${error ? `<div class="err">${esc(error)}</div>` : ""}
-    <label>API key B2B <small>(create one with <code>ft login</code> or in the dashboard)</small></label>
-    <input type="password" name="api_key" autocomplete="off">
-    <label>Workspace ID <small>(optional — only to bind this connection to a single workspace; leave blank to read all of them)</small></label>
-    <input type="text" name="workspace_id" autocomplete="off">
-    <label class="check"><input type="checkbox" name="read_only" value="1"${wantsReadOnly(params.get("scope")) ? " checked" : ""}> Read-only <small>(the assistant will only see read tools)</small></label>
-    ${hidden}
-    <button type="submit" class="secondary">Authorize with credentials</button>
-  </form>`;
 	const deviceSection = `
     <p>FreeTicket will open so you can sign in with your usual account and
     approve the connection. Check that the code matches:</p>
@@ -340,8 +317,8 @@ export function consentPage(
     <button type="button" id="go">Continue with FreeTicket</button>
     <a class="btn" id="open" hidden target="_blank" rel="noopener">Open FreeTicket</a>
     <p class="status" id="status"></p>
-    <noscript><p class="status bad">Enable JavaScript or use Advanced options.</p></noscript>
-    <details${error ? " open" : ""}><summary>Advanced options</summary>${manualForm}</details>
+    ${error ? `<div class="err">${esc(error)}</div>` : ""}
+    <noscript><p class="status bad">Enable JavaScript to sign in with FreeTicket.</p></noscript>
     <script>
     (() => {
       const cfg = ${JSON.stringify({
@@ -388,7 +365,7 @@ export function consentPage(
         if (!d || !d.verification_uri_complete) {
           if (w) w.close();
           go.disabled = false;
-          say((d && d.error) || "Could not sign in with FreeTicket. Retry or use Advanced options.", true);
+          say((d && d.error) || "Could not sign in with FreeTicket. Retry.", true);
           return;
         }
         code.textContent = d.user_code; code.hidden = false;
@@ -427,19 +404,11 @@ export function consentPage(
   .logo{width:44px;height:44px;border-radius:.6rem;display:block;margin-bottom:1rem}
   h1{font-size:1.25rem;font-weight:600;letter-spacing:-.01em;margin:0 0 .35rem}
   p{color:var(--muted-foreground);font-size:.85rem;line-height:1.45;margin:.25rem 0 1rem}
-  label{display:block;font-size:.8rem;font-weight:500;margin:.85rem 0 .3rem}
-  label small{color:var(--muted-foreground);font-weight:400}
-  label.check{display:flex;gap:.5rem;align-items:center;font-weight:400}
   code{font-family:ui-monospace,monospace;font-size:.75rem}
-  input[type=text],input[type=password]{width:100%;background:var(--input-background);
-    border:1px solid var(--border);border-radius:var(--radius-button);color:var(--foreground);
-    padding:.6rem .7rem;font-size:.9rem;outline:none}
-  input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgb(255 213 0 / .3)}
   button,.btn{margin-top:1.4rem;width:100%;padding:.7rem;border:0;border-radius:var(--radius-button);
     background:var(--primary);color:var(--primary-foreground);font:inherit;font-weight:600;
     font-size:.95rem;cursor:pointer;display:block;text-align:center;text-decoration:none}
   button:hover,.btn:hover{filter:brightness(.95)}
-  button.secondary{background:var(--input-background);color:var(--foreground);border:1px solid var(--border)}
   .err{border:1px solid var(--destructive);color:var(--destructive);
     border-radius:var(--radius-button);padding:.6rem .7rem;font-size:.85rem;margin-bottom:.5rem}
   .code{font-family:ui-monospace,monospace;font-size:1.3rem;font-weight:600;letter-spacing:.15em;
@@ -448,8 +417,6 @@ export function consentPage(
   .target{font-size:.85rem;line-height:1.45;margin:.25rem 0 1rem}
   .status{text-align:center;margin-top:1rem}
   .status.bad{color:var(--destructive)}
-  details{margin-top:1.5rem;border-top:1px solid var(--border);padding-top:.9rem}
-  summary{font-size:.8rem;color:var(--muted-foreground);cursor:pointer}
   .foot{margin:1rem 0 0;font-size:.78rem}
 </style></head><body>
   <div class="card">

@@ -215,7 +215,7 @@ export function registerCustomerTools(server: McpServer, client: Client): void {
 			name: z.string().min(1).max(120).optional(),
 			phone: z.string().max(30).nullish(),
 		},
-		write("customer_profile_update", { destructive: false }),
+		write("customer_profile_update", { destructive: true }),
 		async (body) => run(patchCustomerProfile({ body, client })),
 	);
 	server.tool(
@@ -296,7 +296,7 @@ export function registerCustomerTools(server: McpServer, client: Client): void {
 				.optional()
 				.describe("true makes it the default; false hands the default on"),
 		},
-		write("customer_addresses_update", { destructive: false }),
+		write("customer_addresses_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(
 				patchCustomerAddressesId({

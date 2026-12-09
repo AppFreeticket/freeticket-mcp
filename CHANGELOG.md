@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 
 ## [Unreleased]
 
+### Removed
+- The "Advanced options" credentials form on the OAuth consent page and its
+  `POST /authorize` handler. OpenAI's app review (4.2) rejects a consent screen
+  that collects an API key: the page now offers only "Continue with
+  FreeTicket" (device flow). CI and single-workspace connections use stdio
+  with `FT_API_KEY` / `FT_WORKSPACE_ID`.
+
+### Changed
+- Every update tool that can overwrite or clear stored content is now
+  `destructiveHint: true` (OpenAI review 6.3 flagged `content_posts_update`):
+  the `*_update` tools, `organization_*_update`, `admin_feature_flags_set`,
+  `content_series_set_published` and `content_videos_set_series`.
+
 ## [0.25.0] - 2026-12-06
 
 ### Removed
