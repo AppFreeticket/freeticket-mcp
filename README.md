@@ -8,6 +8,8 @@ Same contract and same session as the `ft` CLI: if you have run `ft login`, the
 MCP is already authenticated with nothing to configure (it reads
 `~/.freeticket/config.json`).
 
+**Docs:** [MCP server](https://docs.appfreeticket.com/mcp) · [Connect a client](https://docs.appfreeticket.com/mcp/connect) · [Tool list](https://docs.appfreeticket.com/mcp/tools) · [Event ticketing API](https://docs.appfreeticket.com/guides)
+
 ## Install as a Claude plugin
 
 The repo is a Claude Code plugin **and** its own marketplace. The plugin wires
