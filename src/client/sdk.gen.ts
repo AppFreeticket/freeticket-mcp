@@ -709,6 +709,9 @@ import type {
 	PutMerchProductsIdImagesData,
 	PutMerchProductsIdImagesError,
 	PutMerchProductsIdImagesResponse,
+	PutSiteData,
+	PutSiteError,
+	PutSiteResponse,
 	PutStaffIdAccessData,
 	PutStaffIdAccessError,
 	PutStaffIdAccessResponse,
@@ -735,64 +738,6 @@ export type Options<
 	 * used to access values that aren't defined as part of the SDK function.
 	 */
 	meta?: Record<string, unknown>;
-};
-
-/**
- * List an event's dates
- * Minimum role: `VIEWER`. Active workspace via the `X-Workspace-Id` header.
- */
-export const getEventsIdDates = <ThrowOnError extends boolean = false>(
-	options: Options<GetEventsIdDatesData, ThrowOnError>,
-) => {
-	return (options.client ?? _heyApiClient).get<
-		GetEventsIdDatesResponse,
-		GetEventsIdDatesError,
-		ThrowOnError
-	>({
-		security: [
-			{
-				name: "Authorization",
-				type: "apiKey",
-			},
-			{
-				name: "x-api-key",
-				type: "apiKey",
-			},
-		],
-		url: "/events/{id}/dates",
-		...options,
-	});
-};
-
-/**
- * Add a date to an event
- * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
- */
-export const postEventsIdDates = <ThrowOnError extends boolean = false>(
-	options: Options<PostEventsIdDatesData, ThrowOnError>,
-) => {
-	return (options.client ?? _heyApiClient).post<
-		PostEventsIdDatesResponse,
-		PostEventsIdDatesError,
-		ThrowOnError
-	>({
-		security: [
-			{
-				name: "Authorization",
-				type: "apiKey",
-			},
-			{
-				name: "x-api-key",
-				type: "apiKey",
-			},
-		],
-		url: "/events/{id}/dates",
-		...options,
-		headers: {
-			"Content-Type": "application/json",
-			...options?.headers,
-		},
-	});
 };
 
 /**
@@ -887,7 +832,7 @@ export const postWorkspaces = <ThrowOnError extends boolean = false>(
 
 /**
  * Authenticated user, role and accessible workspaces
- * Minimum role: `VIEWER`. Active workspace via the `X-Workspace-Id` header. `activeWorkspaceId` is `null` and `workspaces` is `[]` when the credential is valid but the user does not have any workspace yet (just registered via POST /auth/signup, before POST /workspaces).
+ * Minimum role: `VIEWER`. Active workspace via the `X-Workspace-Id` header. `activeWorkspaceId` is `null` and `workspaces` is `[]` when the credential is valid but the user does not have any workspace yet (just registered via POST /auth/signup, before POST /workspaces). An `X-Workspace-Id` that names a deleted workspace is ignored here: the response lists the ones still available.
  */
 export const getMe = <ThrowOnError extends boolean = false>(
 	options?: Options<GetMeData, ThrowOnError>,
@@ -1100,7 +1045,7 @@ export const postEventsIdPublish = <ThrowOnError extends boolean = false>(
  * Cancel an event (keeps the record and its sales)
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * Sets the event and ALL its dates to `CANCELLED` and turns off the waiting room. Unlike `DELETE /events/{id}`, it PRESERVES the record: sales, issued tickets and the audit trail for refunds remain. Idempotent: cancelling an already-cancelled event returns 200 with no changes. Does not trigger refunds — use `POST /sales/{id}/refund` for that.
+ * Sets the event and ALL its dates to `CANCELLED` and turns off the waiting room. Unlike `DELETE /events/{id}`, it PRESERVES the record: sales, issued tickets and the audit trail for refunds remain. Buyers and ticket holders of every date that has not started are emailed automatically about 10 minutes later (republishing before then sends nothing), and the FreeTicket team is notified to handle the refunds. Idempotent: cancelling an already-cancelled event returns 200 with no changes and sends no further emails. Does not trigger refunds — use `POST /sales/{id}/refund` for that.
  */
 export const postEventsIdCancel = <ThrowOnError extends boolean = false>(
 	options: Options<PostEventsIdCancelData, ThrowOnError>,
@@ -1122,6 +1067,64 @@ export const postEventsIdCancel = <ThrowOnError extends boolean = false>(
 		],
 		url: "/events/{id}/cancel",
 		...options,
+	});
+};
+
+/**
+ * List an event's dates
+ * Minimum role: `VIEWER`. Active workspace via the `X-Workspace-Id` header.
+ */
+export const getEventsIdDates = <ThrowOnError extends boolean = false>(
+	options: Options<GetEventsIdDatesData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).get<
+		GetEventsIdDatesResponse,
+		GetEventsIdDatesError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				name: "Authorization",
+				type: "apiKey",
+			},
+			{
+				name: "x-api-key",
+				type: "apiKey",
+			},
+		],
+		url: "/events/{id}/dates",
+		...options,
+	});
+};
+
+/**
+ * Add a date to an event
+ * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ */
+export const postEventsIdDates = <ThrowOnError extends boolean = false>(
+	options: Options<PostEventsIdDatesData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostEventsIdDatesResponse,
+		PostEventsIdDatesError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				name: "Authorization",
+				type: "apiKey",
+			},
+			{
+				name: "x-api-key",
+				type: "apiKey",
+			},
+		],
+		url: "/events/{id}/dates",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
 	});
 };
 
@@ -1155,6 +1158,8 @@ export const deleteEventsIdDatesDateId = <ThrowOnError extends boolean = false>(
 /**
  * Update an event date
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * Setting `status` to `CANCELLED` on a date that has not started emails its buyers and ticket holders automatically about 10 minutes later (reactivating it before then sends nothing) and notifies the FreeTicket team to handle the refunds. Repeating the request sends no further emails.
  */
 export const patchEventsIdDatesDateId = <ThrowOnError extends boolean = false>(
 	options: Options<PatchEventsIdDatesDateIdData, ThrowOnError>,
@@ -1414,7 +1419,7 @@ export const getEventsIdViewers = <ThrowOnError extends boolean = false>(
  * Grant read-only access to an event's statistics
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * Gives the owner of `email` read-only access to this event's statistics and emails them the link. If no account exists for that email, a read-only (`VIEWER`) account is created with no access to the rest of the workspace, and a second email lets them set a password. The response does not say whether an account already existed (`newAccount` is deprecated and never sent). Idempotent per event and person: 201 when the access is new, 200 when it already existed (the notice email is sent again). 502 `EMAIL_NOT_SENT` when the email provider failed (the access WAS granted; retry to resend). Rate limited: 10 invitations per 10 minutes per API key (429 `RATE_LIMITED` with `Retry-After`).
+ * Gives the owner of `email` read-only access to this event's statistics and emails them the link. If no account exists for that email, a read-only (`VIEWER`) account is created with no access to the rest of the workspace, and a second email lets them set a password. The response does not say whether an account already existed (`newAccount` is deprecated and never sent). Idempotent per event and person: 201 when the access is new, 200 when it already existed (the notice email is sent again). 502 `EMAIL_NOT_SENT` when the email provider failed (the access WAS granted; retry to resend). `accessExpired: true` means this person's access to the active workspace has expired: the grant is saved, but they cannot see the statistics until someone renews that access. 403 `EXPIRY_FORBIDDEN` when the caller's own access to the workspace has an end date, because this access has none. Rate limited: 10 invitations per 10 minutes per API key (429 `RATE_LIMITED` with `Retry-After`).
  */
 export const postEventsIdViewers = <ThrowOnError extends boolean = false>(
 	options: Options<PostEventsIdViewersData, ThrowOnError>,
@@ -1507,7 +1512,7 @@ export const getEventsIdValidators = <ThrowOnError extends boolean = false>(
  * Add a ticket validator to an event
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * Assigns door staff to this event. If no account exists for `email`, a `STAFF` account is created in the workspace and an invitation email is sent so they can set a password (`invited: true`). If the person is already a validator of this workspace, they are reactivated and this event is added to their list (assignments are additive: existing events are never removed; a validator with no events assigned already validates every event of the workspace, so nothing is added and they keep `allEvents: true`). `userId` and `name` are only returned when the person is a member of the active workspace (otherwise only the `email` sent is echoed). 409 `VALIDATOR_OTHER_WORKSPACE` when that person cannot be assigned as a validator of this workspace (the message is intentionally generic). To remove a validator, change their access with `PUT /staff/{id}/access` or revoke it with `DELETE /staff/{id}`. Rate limited: 10 per 10 minutes per API key (429 `RATE_LIMITED` with `Retry-After`).
+ * Assigns door staff to this event. If no account exists for `email`, a `STAFF` account is created in the workspace and an invitation email is sent so they can set a password (`invited: true`). If the person is already a validator of this workspace, they are reactivated and this event is added to their list (assignments are additive: existing events are never removed; a validator with no events assigned already validates every event of the workspace, so nothing is added and they keep `allEvents: true`). New accounts are always limited to the `validar` section; existing accounts keep the access they had. A caller limited to some sections needs `validar` (403 `SECTION_FORBIDDEN`). If the caller's own access has an end date, new accounts get that same date, and an existing account whose access lasts longer is rejected (403 `EXPIRY_FORBIDDEN`). `userId` and `name` are only returned when the person is a member of the active workspace (otherwise only the `email` sent is echoed). 409 `VALIDATOR_OTHER_WORKSPACE` when that person cannot be assigned as a validator of this workspace (the message is intentionally generic). To remove a validator, change their access with `PUT /staff/{id}/access` or revoke it with `DELETE /staff/{id}`. Rate limited: 10 per 10 minutes per API key (429 `RATE_LIMITED` with `Retry-After`).
  */
 export const postEventsIdValidators = <ThrowOnError extends boolean = false>(
 	options: Options<PostEventsIdValidatorsData, ThrowOnError>,
@@ -1567,8 +1572,11 @@ export const getTicketTypes = <ThrowOnError extends boolean = false>(
  * Create a ticket type
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
+ * Same rules as the dashboard's ticket type form, including price stages (`priceStages`), per-buyer cap, display order, instructions, accent color, image and the members-only gate. A stage price greater than 0 counts as paid.
+ *
  * Setting a price greater than 0 on an event that is already public (`PUBLISHED` or `SOLD_OUT`) and has no paid ticket types requires the workspace identity verification to be approved:
  * - 409 `IDENTITY_VERIFICATION_REQUIRED`: nothing is written. Draft events are not affected, and neither are events that already have a paid ticket type.
+ * - 422 `UNPROCESSABLE_ENTITY`: invalid body, price stages that break the rules for this ticket type and date (sum over `capacity`, a cutoff after the date starts, dates not increasing, a stage without a cutoff), or a `membersOnlyPlanId` sent without `membersOnlyEnabled: true` (only `null` with `false` is accepted) or that this event cannot use (`error.details[0].path` names the field).
  */
 export const postTicketTypes = <ThrowOnError extends boolean = false>(
 	options: Options<PostTicketTypesData, ThrowOnError>,
@@ -1655,8 +1663,11 @@ export const getTicketTypesId = <ThrowOnError extends boolean = false>(
  * Update a ticket type
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * Setting a price greater than 0 on an event that is already public (`PUBLISHED` or `SOLD_OUT`) and has no paid ticket types requires the workspace identity verification to be approved:
+ * Partial update: absent fields are not touched. Same rules as the dashboard's ticket type form. `priceStages` replaces ALL stages (`[]` = fixed price); the stage rules use the effective `capacity`. `membersOnlyEnabled` absent keeps the gate as is; sending the plan already stored is not re-validated.
+ *
+ * Setting a price (or a stage price) greater than 0 on an event that is already public (`PUBLISHED` or `SOLD_OUT`) and has no paid ticket types requires the workspace identity verification to be approved:
  * - 409 `IDENTITY_VERIFICATION_REQUIRED`: nothing is written. Draft events are not affected, and neither are events that already have a paid ticket type.
+ * - 422 `UNPROCESSABLE_ENTITY`: invalid body, price stages that break the rules, or a `membersOnlyPlanId` sent without `membersOnlyEnabled: true` (only `null` with `false` is accepted) or that this event cannot use (`error.details[0].path` names the field).
  */
 export const patchTicketTypesId = <ThrowOnError extends boolean = false>(
 	options: Options<PatchTicketTypesIdData, ThrowOnError>,
@@ -1720,7 +1731,7 @@ export const getSales = <ThrowOnError extends boolean = false>(
  *
  * Numbered seats (`items[].seats`): if another live sale (confirmed, or pending with an active reservation) claims one of the seats by the time the sale is written, the response is 409 `SEAT_NOT_AVAILABLE` (`details.seat` is the label) and nothing is created. Choose other seats.
  *
- * `comp: true` issues complimentary tickets at price 0. The sale is flagged as a courtesy, like the ones issued from the dashboard: reports count it apart from paid sales, and `PATCH /sales/{id}/recipient` can correct its recipient.
+ * `comp: true` issues complimentary tickets at price 0. The sale is flagged as a courtesy, like the ones issued from the dashboard: reports count it apart from paid sales (`courtesyTickets`, not `ticketsSold`), and `PATCH /sales/{id}/recipient` can correct its recipient. The attendee pays 0 (`total` 0, `subtotal` 0), but the workspace is charged the same flat courtesy fee as the dashboard: 500 COP per ticket in `serviceFee` plus 19% VAT in `iva`, deducted from the organizer's settlement.
  */
 export const postSales = <ThrowOnError extends boolean = false>(
 	options: Options<PostSalesData, ThrowOnError>,
@@ -1752,6 +1763,10 @@ export const postSales = <ThrowOnError extends boolean = false>(
 /**
  * Get a sale with its items
  * Minimum role: `STAFF`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * Errors (`error.code`), both with status 404 and not retryable:
+ * - 404 `NOT_FOUND`: the sale does not exist, or belongs to a workspace this credential cannot reach.
+ * - 404 `OUT_OF_SCOPE`: the sale exists but is out of this key's reach in the active workspace: it belongs to another workspace the key can access (send that workspace in `X-Workspace-Id`), or some of its items belong to an event outside the key's `event_scope`. Retrying the same request will not change the answer.
  */
 export const getSalesId = <ThrowOnError extends boolean = false>(
 	options: Options<GetSalesIdData, ThrowOnError>,
@@ -1809,7 +1824,7 @@ export const postSalesIdCancel = <ThrowOnError extends boolean = false>(
 
 /**
  * Refund a sale (moving the funds depends on the payment gateway)
- * Marks the sale as REFUNDED and releases the associated numbered seats. IMPORTANT: whether the money goes back to the buyer depends on the payment gateway and the payment method used. Sales charged through MercadoPago are fully refunded against the MercadoPago API (stable idempotency key per sale, so retries never refund twice) and marked only once MercadoPago confirms. A 503 GATEWAY_REFUND_PENDING means MercadoPago did not answer clearly: the sale stays CONFIRMED and repeating the same call is safe. Sales charged through Wompi by CARD are voided against the payment gateway before being marked. In every other case this endpoint does NOT trigger the actual refund: the money is NOT returned automatically and a 200 only confirms the accounting status change. Those refunds must be handled separately in the payment gateway's dashboard. PARTIAL REFUND BY TICKET: send `items` with the ids of the sale items to refund (the `id` field of GET /sales/{id}/tickets). Each item refunds its prorated share of the sale total (by item subtotal; shares always add up to the exact total). The refunded tickets are invalidated at the door and their quota returns to stock; when no live item remains the sale becomes REFUNDED. Only MercadoPago (or uncharged / cash sales) support partial refunds: Wompi and Bold answer 409 GATEWAY_REFUND_NOT_SUPPORTED. Items already checked in answer 409 ITEM_ALREADY_CHECKED_IN — also for a FULL refund (no `items`, or all of them): a sale with any checked-in ticket is never refunded whole; refund the unused tickets by item; items from another sale answer 422 ITEM_NOT_IN_SALE; a refund already in flight over the same items answers 409 REFUND_IN_PROGRESS (retry exactly the same items). `block_seats: true` (also valid for a full refund) keeps the refunded numbered seats OUT of sale: seats.io moves them from booked straight to a blocked status, never through free. The `refund` object in the response reports the refunded amount and what happened to the seats. Wompi payment methods without API refunds (PSE, Nequi, Bancolombia transfer) respond 409: return the money in the Wompi dashboard and repeat the call with {"acknowledge_manual": true} to reflect the accounting status. A 502 means the gateway rejected the void and the sale remains CONFIRMED.
+ * Marks the sale as REFUNDED and releases the associated numbered seats. IMPORTANT: whether the money goes back to the buyer depends on the payment gateway and the payment method used. Sales charged through MercadoPago are fully refunded against the MercadoPago API (stable idempotency key per sale, so retries never refund twice) and marked only once MercadoPago confirms. A 503 GATEWAY_REFUND_PENDING means MercadoPago did not answer clearly: the sale stays CONFIRMED and repeating the same call is safe. Sales charged through Wompi by CARD are voided against the payment gateway before being marked. In every other case this endpoint does NOT trigger the actual refund: the money is NOT returned automatically and a 200 only confirms the accounting status change. Those refunds must be handled separately in the payment gateway's dashboard. PARTIAL REFUND BY TICKET: send `items` with the ids of the sale items to refund (the `id` field of GET /sales/{id}/tickets). Each item refunds its prorated share of the sale total (by item subtotal; shares always add up to the exact total). The refunded tickets are invalidated at the door and their quota returns to stock; when no live item remains the sale becomes REFUNDED. Only MercadoPago, card terminal (bold_terminal) and uncharged / cash sales support partial refunds: Wompi and online Bold answer 409 GATEWAY_REFUND_NOT_SUPPORTED. Items already checked in answer 409 ITEM_ALREADY_CHECKED_IN — also for a FULL refund (no `items`, or all of them): a sale with any checked-in ticket is never refunded whole; refund the unused tickets by item; items from another sale answer 422 ITEM_NOT_IN_SALE; a refund already in flight over the same items answers 409 REFUND_IN_PROGRESS (retry exactly the same items). `block_seats: true` (also valid for a full refund) keeps the refunded numbered seats OUT of sale: seats.io moves them from booked straight to a blocked status, never through free. The `refund` object in the response reports the refunded amount and what happened to the seats. Wompi payment methods without API refunds (PSE, Nequi, Bancolombia transfer) respond 409: return the money in the Wompi dashboard and repeat the call with {"acknowledge_manual": true} to reflect the accounting status. Card terminal sales (payment provider bold_terminal) follow the same second step for full and partial refunds: the first call answers 409 MANUAL_REFUND_REQUIRED and changes nothing, with `error.details` = `{ amount, currency, items }`; return that amount on the terminal or in the Bold dashboard, then repeat the call with `acknowledge_manual: true`, those `items` and the same `block_seats`. Sending the `items` makes a refund registered in between fail with 409 ITEM_ALREADY_REFUNDED instead of recording a different amount. If Bold already voided the charge, the sale may be REFUNDED before you confirm: the call answers 200 and still blocks the seats when `block_seats` is true; `refund.seatsResold` = true means another order already has one of them and it was left untouched (`refund.seats` is then `already_resold`, or `block_failed` if another seat could not be blocked). In that case `block_failed` means the seat may be back on sale: repeat the same call to block it. A 502 means the gateway rejected the void and the sale remains CONFIRMED.
  */
 export const postSalesIdRefund = <ThrowOnError extends boolean = false>(
 	options: Options<PostSalesIdRefundData, ThrowOnError>,
@@ -1840,7 +1855,7 @@ export const postSalesIdRefund = <ThrowOnError extends boolean = false>(
 
 /**
  * Transfer one ticket of a sale to another person (destructive)
- * DESTRUCTIVE: changes the ticket holder and voids the previous QR code (the ticket code is rotated and any installed Apple Wallet pass stops working). The new holder receives the ticket by email and the buyer is notified. Same rules as the dashboard and the buyer: the recipient must already have a verified FreeTicket buyer account (the holder name comes from that account), each ticket can be transferred only once (no staff override) and only until the show starts. 422 RECIPIENT_NOT_REGISTERED / SELF_TRANSFER: fix the recipient. 409 NOT_CONFIRMED, ALREADY_TRANSFERRED, CHECKED_IN, REFUNDED, ADDON, PRESALE_NOT_TRANSFERABLE, MULTI_QUANTITY, EVENT_STARTED or CONFLICT (the ticket changed in flight; re-read and retry). Not idempotent: a retry after success answers 409 ALREADY_TRANSFERRED. Minimum role: `ADMIN`.
+ * DESTRUCTIVE: changes the ticket holder and voids the previous QR code (the ticket code is rotated and any installed Apple Wallet pass stops working). The new holder receives the ticket by email and the buyer is notified. Same rules as the dashboard and the buyer: the recipient must already have a verified FreeTicket buyer account (the holder name comes from that account), each ticket can be transferred only once (no staff override) and only until the show starts. 422 RECIPIENT_NOT_REGISTERED / SELF_TRANSFER: fix the recipient. 409 NOT_CONFIRMED, ALREADY_TRANSFERRED, CHECKED_IN, REFUNDED, VOIDED (the organizer voided it), ADDON, PRESALE_NOT_TRANSFERABLE, MULTI_QUANTITY, EVENT_STARTED or CONFLICT (the ticket changed in flight; re-read and retry). Not idempotent: a retry after success answers 409 ALREADY_TRANSFERRED. Minimum role: `ADMIN`.
  */
 export const postSalesIdItemsItemIdTransfer = <
 	ThrowOnError extends boolean = false,
@@ -1873,7 +1888,7 @@ export const postSalesIdItemsItemIdTransfer = <
 
 /**
  * Correct the recipient of a courtesy sale and resend its tickets
- * DESTRUCTIVE when the email changes (previous QR codes are voided). Only for courtesy sales issued from the dashboard (confirmed, `is_courtesy`); any other sale answers 404. Updates the recipient's name and email and resends the tickets to the corrected address. When the email changes, the ticket codes of the non-transferred tickets are rotated, so the QR codes sent to the wrong address stop working (`ticketCodesRotated: true`). Minimum role: `ADMIN`.
+ * DESTRUCTIVE when the email changes (previous QR codes are voided). Only for courtesy sales issued from the dashboard (confirmed, `is_courtesy`); any other sale answers 404. Updates the recipient's name and email and resends the tickets to the corrected address (`resent: false` when none is left to send: all of them voided or transferred). When the email changes, the ticket codes of the non-transferred tickets are rotated, so the QR codes sent to the wrong address stop working (`ticketCodesRotated: true`). Minimum role: `ADMIN`.
  */
 export const patchSalesIdRecipient = <ThrowOnError extends boolean = false>(
 	options: Options<PatchSalesIdRecipientData, ThrowOnError>,
@@ -1933,7 +1948,7 @@ export const getEventDatesIdCourtesySeats = <
 
 /**
  * List the workspace's membership plans
- * Minimum role: `VIEWER`. Active workspace via the `X-Workspace-Id` header.
+ * Plans with `isHidden: true` (direct link only) are left out when the caller is an enterprise service key, because that key feeds the brand's public site. Every other key lists them. `GET /membership-plans/{id}` and `GET /customer/membership` never filter by `isHidden`.
  */
 export const getMembershipPlans = <ThrowOnError extends boolean = false>(
 	options?: Options<GetMembershipPlansData, ThrowOnError>,
@@ -2247,6 +2262,8 @@ export const getStaff = <ThrowOnError extends boolean = false>(
 /**
  * Create a staff user in the workspace
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * If the caller's access is limited to some sections or has an end date, the new account is created with that same limit and date; narrow it with `PUT /staff/{id}/access`.
  */
 export const postStaff = <ThrowOnError extends boolean = false>(
 	options: Options<PostStaffData, ThrowOnError>,
@@ -2335,7 +2352,7 @@ export const getStaffId = <ThrowOnError extends boolean = false>(
  * Change a staff user's role
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * An `ADMIN` can only assign `STAFF` or `VIEWER`, and only to users whose home workspace is the active one (otherwise 404). Only a `SUPER_ADMIN` can change the role of a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of the organization that owns the workspace (403 `TARGET_ROLE_FORBIDDEN`).
+ * An `ADMIN` can only assign `STAFF` or `VIEWER`, and only to users whose home workspace is the active one (otherwise 404). Only a `SUPER_ADMIN` can change the role of a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of the organization that owns the workspace (403 `TARGET_ROLE_FORBIDDEN`). A caller limited to some sections gets 403 `SECTION_FORBIDDEN` if the user would end up with sections the caller does not have, and a caller whose own access has an end date gets 403 `EXPIRY_FORBIDDEN` if the user's access lasts longer.
  */
 export const patchStaffIdRole = <ThrowOnError extends boolean = false>(
 	options: Options<PatchStaffIdRoleData, ThrowOnError>,
@@ -2368,7 +2385,7 @@ export const patchStaffIdRole = <ThrowOnError extends boolean = false>(
  * Resend a staff member's invitation email
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * Emails the staff member their invitation link again (to set a password and enter the panel). The link is the same persistent one already shared, so previously shared links and QR codes keep working; the link itself is never returned by the API. An `ADMIN` can only target users whose home workspace is the active one (otherwise 404). Only a `SUPER_ADMIN` can target a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of any organization or an `ADMIN` member of any workspace (403 `TARGET_ROLE_FORBIDDEN`). 409 `NO_EMAIL` for quick-access accounts without an email address (share their QR from the panel). 409 `ACCOUNT_ALREADY_ACTIVE` when the account shows signs of having been activated: nothing is sent. 502 `EMAIL_NOT_SENT` when the email provider failed (retry). Rate limited: 3 resends per hour per API key and user (429 `RATE_LIMITED` with `Retry-After`). Keys restricted by `event_scope` get 403.
+ * Emails the staff member their invitation link again (to set a password and enter the panel). The link is the same persistent one already shared, so previously shared links and QR codes keep working; the link itself is never returned by the API. An `ADMIN` can only target users whose home workspace is the active one (otherwise 404). Only a `SUPER_ADMIN` can target a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of any organization or an `ADMIN` member of any workspace (403 `TARGET_ROLE_FORBIDDEN`). A caller limited to some sections gets 403 `SECTION_FORBIDDEN` if the user has sections the caller does not have, and a caller whose own access has an end date gets 403 `EXPIRY_FORBIDDEN` if the user's access lasts longer. 409 `NO_EMAIL` for quick-access accounts without an email address (share their QR from the panel). 409 `ACCOUNT_ALREADY_ACTIVE` when the account shows signs of having been activated: nothing is sent. 502 `EMAIL_NOT_SENT` when the email provider failed (retry). Rate limited: 3 resends per hour per API key and user (429 `RATE_LIMITED` with `Retry-After`). Keys restricted by `event_scope` get 403.
  */
 export const postStaffIdResendInvite = <ThrowOnError extends boolean = false>(
 	options: Options<PostStaffIdResendInviteData, ThrowOnError>,
@@ -2397,7 +2414,7 @@ export const postStaffIdResendInvite = <ThrowOnError extends boolean = false>(
  * Replace a staff member's access in this workspace
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * DESTRUCTIVE (full replace): sets what the user can do in the active workspace and removes whatever is not in the body. `accessType`: `admin` (role `ADMIN`, everything; only a `SUPER_ADMIN` can grant it, otherwise 403 `ADMIN_REQUIRES_SUPER_ADMIN`), `validador` (role `STAFF`, ticket validation only; `validatorEventIds` limits which events, empty = all events of the workspace), `personalizado` (role `STAFF`, only the listed `sections`; including `validar` also enables validation, limited by `validatorEventIds`) or `lectura` (role `VIEWER`, read-only statistics of `viewerEventIds`). `expiresAt` (`YYYY-MM-DD`, end of that day in the workspace timezone; null = permanent). `expiresAt` in the past is rejected (422). Event ids must belong to the workspace (422 `INVALID_EVENTS`). Nobody can change their own access (409 `SELF_ACCESS`). Only a `SUPER_ADMIN` can change the access of a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of the organization that owns the workspace (403 `TARGET_ROLE_FORBIDDEN`). 409 `VALIDATOR_OTHER_WORKSPACE` when the access enables ticket validation and the user cannot be assigned as a validator of this workspace (nothing is written). An `ADMIN` can only target users whose home workspace is the active one (otherwise 404). Note: the role is the user's global role. Keys restricted by `event_scope` get 403.
+ * DESTRUCTIVE (full replace): sets what the user can do in the active workspace and removes whatever is not in the body. `accessType`: `admin` (role `ADMIN`, everything; only a `SUPER_ADMIN` can grant it, otherwise 403 `ADMIN_REQUIRES_SUPER_ADMIN`), `validador` (role `STAFF`, ticket validation only; `validatorEventIds` limits which events, empty = all events of the workspace), `personalizado` (role `STAFF`, only the listed `sections`; including `validar` also enables validation, limited by `validatorEventIds`) or `lectura` (role `VIEWER`, read-only statistics of `viewerEventIds`). `expiresAt` (`YYYY-MM-DD`, end of that day in the workspace timezone; null = permanent). `expiresAt` in the past is rejected (422). Event ids must belong to the workspace (422 `INVALID_EVENTS`). Nobody can change their own access (409 `SELF_ACCESS`). Only a `SUPER_ADMIN` can change the access of a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of the organization that owns the workspace (403 `TARGET_ROLE_FORBIDDEN`). A caller limited to some sections can only grant those (403 `SECTION_FORBIDDEN`); that rules out `lectura`, which has no section limit. A caller whose own access has an end date must send an `expiresAt` on or before it (403 `EXPIRY_FORBIDDEN`). 409 `VALIDATOR_OTHER_WORKSPACE` when the access enables ticket validation and the user cannot be assigned as a validator of this workspace (nothing is written). An `ADMIN` can only target users whose home workspace is the active one (otherwise 404). Note: the role is the user's global role. Keys restricted by `event_scope` get 403.
  */
 export const putStaffIdAccess = <ThrowOnError extends boolean = false>(
 	options: Options<PutStaffIdAccessData, ThrowOnError>,
@@ -2429,6 +2446,8 @@ export const putStaffIdAccess = <ThrowOnError extends boolean = false>(
 /**
  * Workspace KPIs (revenue, tickets, sales, memberships)
  * Minimum role: `VIEWER`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * CONFIRMED sales created in the period. Paid tickets and courtesies (complimentary tickets: dashboard, courtesy codes or `POST /sales` with `comp: true`) are reported apart: `ticketsSold` counts only PAID tickets, `courtesyTickets` the courtesies and `ticketsIssued` both (what takes capacity). Tickets are the sum of `quantity`, excluding individually refunded items. `salesCount` counts paid sales only and `courtesySales` the courtesy sales. `revenue` is the total of paid sales. `revenue` is the gross `total` of paid sales and is not reduced by partial refunds, while the ticket counts drop refunded items. Until contract 1.73.0 `salesCount` included courtesy sales and `ticketsSold` included individually refunded items.
  */
 export const getReportsSummary = <ThrowOnError extends boolean = false>(
 	options?: Options<GetReportsSummaryData, ThrowOnError>,
@@ -2539,6 +2558,10 @@ export const getReportsExportsReconciliation = <
 /**
  * Export attendees per ticket, with filters (max 5000)
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * One row per ticket (paid tickets and courtesies alike: a courtesy recipient is an attendee). `ticketKind` tells them apart (`paid` | `courtesy`). Voided tickets are excluded, because this export is used as an access list; they still appear in `GET /sales/{id}/tickets` with `voidedAt`.
+ *
+ * `name`, `phone`, `documentType` and `documentNumber`, as well as `ticketCode` are `null` unless the caller is `ADMIN` without section limits; `email` is always present.
  */
 export const getReportsExportsAttendees = <
 	ThrowOnError extends boolean = false,
@@ -2568,6 +2591,10 @@ export const getReportsExportsAttendees = <
 /**
  * Export buyers, with filters (max 5000)
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * One row per sale, BUYERS only: courtesy sales are excluded (the recipient of a courtesy is an attendee, not a buyer; see `GET /reports/exports/attendees`, `ticketKind`). Sales at 0 by a 100% discount or a free ticket type are included (real buyers). Until contract 1.73.0 courtesy sales were included.
+ *
+ * `name`, `phone`, `documentType` and `documentNumber` are `null` unless the caller is `ADMIN` without section limits; `email` is always present.
  */
 export const getReportsExportsBuyers = <ThrowOnError extends boolean = false>(
 	options?: Options<GetReportsExportsBuyersData, ThrowOnError>,
@@ -2595,6 +2622,8 @@ export const getReportsExportsBuyers = <ThrowOnError extends boolean = false>(
 /**
  * Export subscribers (max 5000)
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * `name` is `null` unless the caller is `ADMIN` without section limits; `email` is always present.
  */
 export const getReportsExportsSubscribers = <
 	ThrowOnError extends boolean = false,
@@ -2624,6 +2653,8 @@ export const getReportsExportsSubscribers = <
 /**
  * Sales KPIs per workspace event
  * Minimum role: `VIEWER`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * One row per workspace event. Paid tickets and courtesies are reported apart: `ticketsSold` counts only PAID tickets (it included courtesies until contract 1.73.0), `courtesyTickets` the courtesies and `ticketsIssued` both. All counts use the sales with the requested `status` (default CONFIRMED); individually refunded items are excluded only for `status=CONFIRMED` (until 1.73.0 they were always counted). `salesCount` and `revenue` cover paid sales only (`salesCount` included courtesy sales until 1.73.0); `courtesySales` counts courtesy sales. `revenue` is the gross `total` of those sales and is not reduced by partial refunds, while the ticket counts drop refunded items. `available` = capacity − `ticketsIssued`.
  */
 export const getReportsByEvent = <ThrowOnError extends boolean = false>(
 	options?: Options<GetReportsByEventData, ThrowOnError>,
@@ -2651,6 +2682,8 @@ export const getReportsByEvent = <ThrowOnError extends boolean = false>(
 /**
  * Time series of CONFIRMED sales per bucket (day|week|month)
  * Minimum role: `VIEWER`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * CONFIRMED sales grouped by `Sale.created_at` (UTC buckets; weeks start on Monday). Paid tickets and courtesies are reported apart: `ticketsSold` counts only PAID tickets (it included courtesies until contract 1.73.0), `courtesyTickets` the courtesies and `ticketsIssued` both; individually refunded items are excluded (they were counted until 1.73.0). `salesCount` and `revenue` cover paid sales only (`salesCount` included courtesy sales until 1.73.0); `courtesySales` counts courtesy sales. `revenue` is the gross `total` of those sales and is not reduced by partial refunds, while the ticket counts drop refunded items.
  */
 export const getReportsTimeseries = <ThrowOnError extends boolean = false>(
 	options: Options<GetReportsTimeseriesData, ThrowOnError>,
@@ -2677,7 +2710,15 @@ export const getReportsTimeseries = <ThrowOnError extends boolean = false>(
 
 /**
  * Financial statement per event date: gross, costs, and net payable
- * One row per event date (event_date) with the financial breakdown of its confirmed sales — gross collected, platform fee + VAT (IVA), face value, payment gateway fee (actual for MercadoPago, rate-estimated for Wompi or Bold), 4x1000 tax, and net payable — plus the status of the associated settlement. If wompiSalesWithoutRate > 0, the gateway fee for some Wompi or Bold sales could not be estimated and the net amount is overstated.
+ * One row per event date (event_date) with the financial breakdown of its confirmed sales — gross collected, platform fee + VAT (IVA), face value, courtesy cost, payment gateway fee (actual for MercadoPago, rate-estimated for Wompi or Bold), 4x1000 tax, and net payable — plus the status of the associated settlement. If wompiSalesWithoutRate > 0, the gateway fee for some Wompi or Bold sales could not be estimated and the net amount is overstated.
+ *
+ * Identity: `net = facial − paymentFee − courtesyCost − gmf`, with `gmf = 0.004 × (facial − paymentFee − courtesyCost)`.
+ *
+ * Money: every amount is an integer number of COP pesos (no decimals). Each one is rounded to the nearest peso on its own, from the exact value, so `facial − paymentFee − courtesyCost − gmf` can differ from `net` by 1-2 pesos.
+ *
+ * Changed in 1.74.0 (courtesy tickets): `unitsSold`, `facial` and `platformFee` now cover paid sales only. Courtesies used to add their fixed fee + VAT to `platformFee` and the same amount as negative face value to `facial`, and their tickets to `unitsSold`; they now appear in the new fields `courtesyCost` and `unitsCourtesy`. `net` and `gmf` are unchanged.
+ *
+ * `net` vs `settlementAmount`: `net` is a live ESTIMATE from the sales; `settlementAmount` is what the issued settlement actually pays and is the authoritative figure once it exists. They differ by more than rounding: the settlement uses a rate-based gateway fee (not the actual MercadoPago one), a fixed fee per transaction, withholding taxes (retefuente, ICA), the Ministry of Culture contribution, advances, other deductions and the charge for courtesy tickets, or is typed by FreeTicket.
  */
 export const getReportsFinancials = <ThrowOnError extends boolean = false>(
 	options?: Options<GetReportsFinancialsData, ThrowOnError>,
@@ -2933,6 +2974,8 @@ export const patchDiscountsId = <ThrowOnError extends boolean = false>(
 /**
  * List workspace webhooks
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * **Delivery is currently paused platform-wide.** Webhooks can be registered, listed and edited, but no event (`sale.confirmed`, `sale.refunded`) is delivered until FreeTicket re-enables outgoing delivery; `lastDeliveryAt` stays unchanged meanwhile. Do not rely on webhooks for now: poll `GET /sales` instead. When enabled, each event is a signed POST (`x-freeticket-signature`: HMAC-SHA256 of the body with the signing secret), best-effort, with a 5 s timeout and no retries. Body: `{ event, data, sentAt }`. `sale.confirmed` data: `saleId`, `organizationId`, `reference`, `total` and `isCourtesy` (boolean, since 1.73.0: `true` for a courtesy issued from the dashboard or a courtesy code; a courtesy is an issued ticket with no buyer, not a sale nor revenue). Sales created through `POST /sales` (with or without `comp: true`) do not emit `sale.confirmed`: the caller already has the sale in the 201 response. `sale.refunded` data: `saleId`, `organizationId`, `reference`, `total`, `refundAmount` (null = full refund) and `refundedAt`.
  */
 export const getWebhooks = <ThrowOnError extends boolean = false>(
 	options?: Options<GetWebhooksData, ThrowOnError>,
@@ -2960,6 +3003,8 @@ export const getWebhooks = <ThrowOnError extends boolean = false>(
 /**
  * Create a webhook (returns the signingSecret only once)
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * **Delivery is currently paused platform-wide.** Webhooks can be registered, listed and edited, but no event (`sale.confirmed`, `sale.refunded`) is delivered until FreeTicket re-enables outgoing delivery; `lastDeliveryAt` stays unchanged meanwhile. Do not rely on webhooks for now: poll `GET /sales` instead. When enabled, each event is a signed POST (`x-freeticket-signature`: HMAC-SHA256 of the body with the signing secret), best-effort, with a 5 s timeout and no retries. Body: `{ event, data, sentAt }`. `sale.confirmed` data: `saleId`, `organizationId`, `reference`, `total` and `isCourtesy` (boolean, since 1.73.0: `true` for a courtesy issued from the dashboard or a courtesy code; a courtesy is an issued ticket with no buyer, not a sale nor revenue). Sales created through `POST /sales` (with or without `comp: true`) do not emit `sale.confirmed`: the caller already has the sale in the 201 response. `sale.refunded` data: `saleId`, `organizationId`, `reference`, `total`, `refundAmount` (null = full refund) and `refundedAt`.
  */
 export const postWebhooks = <ThrowOnError extends boolean = false>(
 	options: Options<PostWebhooksData, ThrowOnError>,
@@ -3172,7 +3217,7 @@ export const getSalesIdAttempts = <ThrowOnError extends boolean = false>(
  *
  * It does NOT notify the buyer. This endpoint only moves data; to resend the updated ticket use `POST /tickets/{ticketCode}/resend`, and for a bulk postponement notice, use the communications module.
  *
- * A ticket that is already checked in, or that belongs to a sale that is not CONFIRMED, responds 409 and is not reassigned. A ticket refunded by item (or whose seat was blocked after a refund) responds 409 `TICKET_REFUNDED`.
+ * A ticket that is already checked in, or that belongs to a sale that is not CONFIRMED, responds 409 and is not reassigned. A ticket refunded by item (or whose seat was blocked after a refund) responds 409 `TICKET_REFUNDED`, and a voided ticket responds 409 `TICKET_VOIDED` (voiding cannot be undone: do not retry).
  *
  * NUMBERED SEATING (seats.io): if the target date has numbered seating, `seatLabel` is REQUIRED (409 `SEAT_REQUIRED` if missing) — the server never picks a seat on its own. The seat is validated and booked in seats.io before moving the ticket; if it is no longer available, it responds 409 `SEAT_UNAVAILABLE` without changing anything. If the ticket held a numbered seat on the source date, that seat is released after the move is confirmed.
  */
@@ -3234,7 +3279,7 @@ export const postTicketsTicketCodeResend = <
 
 /**
  * Undo a ticket check-in (destructive)
- * DESTRUCTIVE: reverts a door check-in so the ticket is valid again. Use it to fix a wrong scan; it is recorded in the audit log as CHECKIN_UNDO. Requires `ADMIN` (not `STAFF`): a checked-in ticket blocks cancelling its sale, and undoing the check-in reopens that path. The show's validation window does not apply. Idempotent: a ticket that is not checked in answers 200 with `undone: false`. 409 CHECKIN_CHANGED when the check-in changed between the read and the write (another undo or a new scan): re-read the ticket and retry. Minimum role: `ADMIN`.
+ * DESTRUCTIVE: reverts a door check-in so the ticket is valid again. Use it to fix a wrong scan; it is recorded in the audit log as CHECKIN_UNDO. Requires `ADMIN` (not `STAFF`): a checked-in ticket blocks cancelling its sale, and undoing the check-in reopens that path. The show's validation window does not apply. Idempotent: a ticket that is not checked in answers 200 with `undone: false`. 409 CHECKIN_CHANGED when the check-in changed between the read and the write (another undo or a new scan): re-read the ticket and retry. 403 SECTION_FORBIDDEN when the user's access to the workspace is limited to some sections, even if their role is `ADMIN`. Minimum role: `ADMIN`.
  */
 export const deleteTicketsTicketCodeCheckin = <
 	ThrowOnError extends boolean = false,
@@ -3263,7 +3308,7 @@ export const deleteTicketsTicketCodeCheckin = <
 
 /**
  * Check in a ticket at the door
- * Minimum role: `STAFF`. Active workspace via the `X-Workspace-Id` header.
+ * Consumes the ticket once. Idempotent: a ticket that was already checked in answers 200 with `alreadyCheckedIn: true` and the previous check-in. 409 `TICKET_VOIDED`: the organizer voided this ticket. Do NOT let the person in and do not retry: voiding cannot be undone. A door account assigned to specific events or dates gets 404 for tickets outside its assignment, the same answer as an unknown code. Minimum role: `STAFF`.
  */
 export const postTicketsTicketCodeCheckin = <
 	ThrowOnError extends boolean = false,
@@ -3296,7 +3341,7 @@ export const postTicketsTicketCodeCheckin = <
 
 /**
  * Check a ticket's validity without consuming it
- * Minimum role: `STAFF`. Active workspace via the `X-Workspace-Id` header.
+ * Minimum role: `STAFF`. Active workspace via the `X-Workspace-Id` header. A door account assigned to specific events or dates gets 404 for tickets outside its assignment, the same answer as an unknown code.
  */
 export const getTicketsTicketCodeAccess = <
 	ThrowOnError extends boolean = false,
@@ -3352,7 +3397,7 @@ export const getApiKeys = <ThrowOnError extends boolean = false>(
 
 /**
  * Mint an API key (returns the plaintext exactly once)
- * Creates a service API key for the authenticated user. scope="read" (default) only allows GET/HEAD; scope="write" enables mutations according to the user role. The plaintext secret only appears in this response.
+ * Creates a service API key for the authenticated user. scope="read" (default) only allows GET/HEAD; scope="write" enables mutations according to the user role. The plaintext secret only appears in this response. If the calling key expires, the new key expires no later than it: read `expiresAt` in the response.
  */
 export const postApiKeys = <ThrowOnError extends boolean = false>(
 	options: Options<PostApiKeysData, ThrowOnError>,
@@ -3650,6 +3695,10 @@ export const getCustomerMembership = <ThrowOnError extends boolean = false>(
 /**
  * Start a membership sign-up (returns the payment URL)
  * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL: with a key, the plan must belong to the workspace pinned to it; without a key, any active plan by its id (the plan itself determines the sign-up workspace). Validates that the buyer can acquire it and returns the membership checkout URL on the canonical host (the platform completes the charge). On return, re-read `GET /customer/membership`.
+ *
+ * 409 codes: `MEMBERSHIP_ALREADY_ACTIVE` (the buyer already has an equal or higher plan), `MEMBERSHIP_RENEWAL_IN_PROGRESS` (that plan just expired and its automatic charge is still being processed; if the payment method no longer works, cancel it with `POST /customer/subscriptions/cancel` and sign up again), `MEMBERSHIP_SOLD_OUT` (the plan reached its member limit) and `MEMBERSHIP_CLOSED` (the plan no longer accepts new members). Renewals are never affected by the last two, and neither is a buyer who already had a membership in that plan: they can always come back.
+ *
+ * 429 `RATE_LIMITED`: more than 10 sign-up attempts in 10 minutes by the same buyer. Wait `Retry-After` seconds.
  */
 export const postCustomerSubscriptions = <ThrowOnError extends boolean = false>(
 	options: Options<PostCustomerSubscriptionsData, ThrowOnError>,
@@ -3680,7 +3729,7 @@ export const postCustomerSubscriptions = <ThrowOnError extends boolean = false>(
 
 /**
  * Cancel the buyer's own membership
- * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL: with a key, the workspace is the one pinned to it (any `workspaceId` in the body is ignored); without a key, `workspaceId` is REQUIRED in the body (422 if missing). The membership is ALWAYS resolved from the buyer session (a CustomerMembership id is never accepted). It first stops the recurring charge at the provider (Stripe: at period end) and then sets `auto_renew=false` and `cancelledAt`: the buyer KEEPS access until `expiresAt`, so `status` stays ACTIVE until then. A membership without expiry (LIFETIME) is cancelled immediately (`status` CANCELLED). Idempotent.
+ * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL: with a key, the workspace is the one pinned to it (any `workspaceId` in the body is ignored); without a key, `workspaceId` is REQUIRED in the body (422 if missing). The membership is ALWAYS resolved from the buyer session (a CustomerMembership id is never accepted). A membership that just expired and is waiting for its automatic charge can be cancelled too: if that charge had already gone through, the buyer keeps access for the period they paid; otherwise they can sign up again. It first stops the recurring charge at the provider (Stripe: at period end) and then sets `auto_renew=false` and `cancelledAt`: the buyer KEEPS access until `expiresAt`, so `status` stays ACTIVE until then. A membership without expiry (LIFETIME) is cancelled immediately (`status` CANCELLED). Idempotent.
  */
 export const postCustomerSubscriptionsCancel = <
 	ThrowOnError extends boolean = false,
@@ -4148,7 +4197,7 @@ export const postCustomerOrdersIdPaymentPse = <
 
 /**
  * Release a reservation the buyer will not pay for
- * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL (with a key, results are additionally scoped to the workspace pinned to it). Abandons the PENDING sale and returns its inventory (and its seats) to stock, so the buyer can start over without waiting for the reservation to expire. It is the counterpart of `pending_sale_in_progress`: when `POST /customer/orders` rejects with that `reason`, the landing page can offer *continue paying* (`/payment`, idempotent) or *start over* (this route). It ONLY releases with evidence that nobody started the payment: if Bold reports any transaction, if a provider response is already stored, or if the payment goes through a rail we cannot query, it responds 409 with `details.reason` = `payment_in_flight` and the sale is left intact. If the gateway does not respond, 503 (`gateway_unreachable`): retry later. The sale must belong to the session's buyer (and, with a key, to the workspace pinned to it): anything else is 404. `{id}` accepts the sale id or its `reference`. Limited to 10 calls per minute per buyer.
+ * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL (with a key, results are additionally scoped to the workspace pinned to it). Abandons the PENDING sale and returns its inventory (and its seats) to stock, so the buyer can start over without waiting for the reservation to expire. It is the counterpart of `pending_sale_in_progress`: when `POST /customer/orders` rejects with that `reason`, the landing page can offer *continue paying* (`/payment`, idempotent) or *start over* (this route). It ONLY releases with evidence that nobody started the payment: if Bold reports any transaction, if a payment attempt is already recorded, if a provider response is already stored, or if the payment goes through a rail we cannot query, it responds 409 with `details.reason` = `payment_in_flight` and the sale is left intact. When the gateway cannot be queried (today, Bold's permanent 403), the FIRST call does not release: it responds 409 with `details.reason` = `verification_pending` and `Retry-After`, and only a retry after that window abandons the sale — this avoids releasing the reservation of a buyer whose approval is still arriving (Sep 15, 2026). If the gateway does not respond, 503 (`gateway_unreachable`): retry later. The sale must belong to the session's buyer (and, with a key, to the workspace pinned to it): anything else is 404. `{id}` accepts the sale id or its `reference`. Limited to 10 calls per minute per buyer.
  */
 export const postCustomerOrdersIdRelease = <
 	ThrowOnError extends boolean = false,
@@ -4177,7 +4226,7 @@ export const postCustomerOrdersIdRelease = <
 
 /**
  * Status of a headless purchase (and its tickets, once paid)
- * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL (with a key, results are additionally scoped to the workspace pinned to it). `{id}` accepts the `reference` (FT-…) or the sale id. If the sale is still PENDING and its payment goes through Bold, the authoritative payment status is re-read from Bold; between re-reads it responds with the internal status, which the webhook keeps up to date. `status` is `approved`, `pending` or `rejected`; `pending` is a NORMAL state (asynchronous payment methods take time) and the landing page must retry. `tickets` is only present when `status` is `approved`; each `ticketCode` is null until the QR gate opens (event starting in 72 hours or less), so a landing page shows its own countdown until then. The purchase must belong to the session's buyer (and, with a key, to the workspace pinned to it): anything else is 404. The route MAY rate-limit polling and respond 429: honor `Retry-After` and apply backoff. Polling every ~2 s fits comfortably, but do not treat any threshold as a guarantee.
+ * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL (with a key, results are additionally scoped to the workspace pinned to it). `{id}` accepts the `reference` (FT-…) or the sale id. If the sale is still PENDING and its payment goes through Bold, the authoritative payment status is re-read from Bold; between re-reads it responds with the internal status, which the webhook keeps up to date. `status` is `approved`, `pending` or `rejected`; `pending` is a NORMAL state (asynchronous payment methods take time) and the landing page must retry. `tickets` is only present when `status` is `approved`; each `ticketCode` is null until the QR gate opens (event starting in 72 hours or less), so a landing page shows its own countdown until then. It is also null, for good, when the organizer voided the ticket (`voidedAt` is set): show it as voided, not as a countdown. The purchase must belong to the session's buyer (and, with a key, to the workspace pinned to it): anything else is 404. The route MAY rate-limit polling and respond 429: honor `Retry-After` and apply backoff. Polling every ~2 s fits comfortably, but do not treat any threshold as a guarantee.
  */
 export const getCustomerOrdersId = <ThrowOnError extends boolean = false>(
 	options: Options<GetCustomerOrdersIdData, ThrowOnError>,
@@ -4550,7 +4599,7 @@ export const patchContentLivesId = <ThrowOnError extends boolean = false>(
 
 /**
  * Signed token to play a video or a live stream
- * Requires an enterprise service API key. `memberOnly` content additionally requires the `X-Customer-Session` header of a buyer with a current membership in the key's organization or, for a live stream tied to a show date, a CONFIRMED ticket for that date (otherwise 403 `MEMBERSHIP_REQUIRED`). Rate limited: 600 requests/min per key and 30/min per buyer (429 `RATE_LIMITED` with `Retry-After`). Content from another organization responds 404. A live stream that is no longer on air plays its recording only while its replay is open (`replayEnabled` and within 24 hours of the end, see `replayUntil` on `GET /content/lives`); otherwise 404. Short-lived tokens: 30 minutes for live streams (cut to the end of the replay window for a replay), 1 hour for videos.
+ * Requires an enterprise service API key. `memberOnly` content additionally requires the `X-Customer-Session` header of a buyer with a current membership in the key's organization or, for a live stream tied to a show date, a CONFIRMED ticket for that date that is neither voided nor refunded (otherwise 403 `MEMBERSHIP_REQUIRED`). A member whose plan does not include content published before they joined gets the same 403 for older videos and replays. Rate limited: 600 requests/min per key and 30/min per buyer (429 `RATE_LIMITED` with `Retry-After`). Content from another organization responds 404. A live stream that is no longer on air plays its recording only while its replay is open (`replayEnabled` and within 24 hours of the end, see `replayUntil` on `GET /content/lives`); otherwise 404. Short-lived tokens: 30 minutes for live streams (cut to the end of the replay window for a replay), 1 hour for videos.
  */
 export const postContentPlaybackToken = <ThrowOnError extends boolean = false>(
 	options: Options<PostContentPlaybackTokenData, ThrowOnError>,
@@ -4581,7 +4630,7 @@ export const postContentPlaybackToken = <ThrowOnError extends boolean = false>(
 
 /**
  * List the waitlist entries of the workspace
- * Export for staff (CLI/MCP). Contains personal data, so it requires ADMIN. Newest first, cursor pagination; `city` filters by the folded city (accents and case ignored).
+ * Export for staff (CLI/MCP). Contains personal data, so it requires ADMIN. An account limited to sections needs `ventas`; it gets `name: null`, and `contact: null` when the contact is a phone number. Newest first, cursor pagination; `city` filters by the folded city (accents and case ignored).
  */
 export const getWaitlist = <ThrowOnError extends boolean = false>(
 	options?: Options<GetWaitlistData, ThrowOnError>,
@@ -4660,6 +4709,64 @@ export const postCourtesyRequests = <ThrowOnError extends boolean = false>(
 			},
 		],
 		url: "/courtesy-requests",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Raffle form definition for an enterprise landing
+ * Requires an enterprise service API key; the raffle belongs to the key's organization (404 for a raffle of another organization, a deleted one or an unknown slug). The organization must be on the Legend plan (403 otherwise). `kind` is `raffle` (a winner is drawn) or `form` (responses only). `status` is `closed` when the organizer closed sign-ups, `closesAt` has passed or a winner was drawn. Choice fields (`select`, `radio`, `checkboxes`) carry `options`. A stored definition that no longer validates responds 500 `RAFFLE_DEFINITION_INVALID` (never an empty form). Entries and the winner are never exposed.
+ */
+export const getRafflesSlug = <ThrowOnError extends boolean = false>(
+	options: Options<GetRafflesSlugData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).get<
+		GetRafflesSlugResponse,
+		GetRafflesSlugError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				name: "Authorization",
+				type: "apiKey",
+			},
+			{
+				name: "x-api-key",
+				type: "apiKey",
+			},
+		],
+		url: "/raffles/{slug}",
+		...options,
+	});
+};
+
+/**
+ * Enter a raffle from an enterprise landing (anonymous)
+ * Requires an enterprise service API key; the raffle belongs to the key's organization (404 otherwise). No FreeTicket account is needed. The organization must be on the Legend plan (403). The body is validated against the raffle definition: required fields, types, `min`/`max`, length (text 200, textarea 2000 by default), option ids of `select`/`radio` (a string) and `checkboxes` (an array, no duplicates), `date` as a real `YYYY-MM-DD`, unknown keys and unknown option ids rejected and every required consent `true`; errors come back as 422 `VALIDATION` with `error.fields` = { [fieldId | "email" | consentId]: message }. The email is trimmed and lowercased; one entry per email: a second one responds 409 `ALREADY_ENTERED`. A closed raffle (closed by the organizer, `closesAt` passed or winner drawn) responds 409 `RAFFLE_CLOSED`. Unknown keys are reported for at most 20 keys. The email is also canonicalized for uniqueness (lowercase, no `+tag`, and for Gmail no dots and googlemail.com = gmail.com). Bodies over 64 KB respond 413 `PAYLOAD_TOO_LARGE`. Rate limited to 10 attempts/min per email (429 `RATE_LIMITED` with `Retry-After`). Invalid JSON responds 400. A stored definition that no longer validates responds 500 `RAFFLE_DEFINITION_INVALID` and nothing is stored. A 201 is only returned once the entry is stored. After a 201 the entrant gets a confirmation email (best-effort, sent after the response; a delivery failure does not undo the entry).
+ */
+export const postRafflesSlugEntries = <ThrowOnError extends boolean = false>(
+	options: Options<PostRafflesSlugEntriesData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostRafflesSlugEntriesResponse,
+		PostRafflesSlugEntriesError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				name: "Authorization",
+				type: "apiKey",
+			},
+			{
+				name: "x-api-key",
+				type: "apiKey",
+			},
+		],
+		url: "/raffles/{slug}/entries",
 		...options,
 		headers: {
 			"Content-Type": "application/json",
@@ -4873,7 +4980,7 @@ export const patchPresaleWindowsId = <ThrowOnError extends boolean = false>(
  * Events happening right now, with check-in progress
  * Minimum role: `VIEWER`. Active workspace via the `X-Workspace-Id` header. Same data as the "Live" cards of the dashboard summary (section `inicio`).
  *
- * Returns the event dates whose live window contains the current instant (doors open, or start, until `ends_at`; 6 hours after the start when there is no end), for PUBLISHED/SOLD_OUT events visible to the workspace (own and collaborative) plus shows of other organizers hosted in one of the workspace's venues (occupancy only). Sorted by `sold` descending. `sold`/`validated` count tickets (QR) of CONFIRMED sales; `validatedPct` is 0-100. Meant for polling (the dashboard polls every 20 s).
+ * Returns the event dates whose live window contains the current instant (doors open, or start, until `ends_at`; 6 hours after the start when there is no end), for PUBLISHED/SOLD_OUT events visible to the workspace (own and collaborative) plus shows of other organizers hosted in one of the workspace's venues (occupancy only). Sorted by `sold` descending. `issued` (alias `sold`, kept for compatibility) counts tickets ISSUED for the date: paid tickets plus courtesies, sum of `quantity` of CONFIRMED sales, excluding individually refunded items; `validated` counts those already checked in. `validatedPct` is 0-100. Behavior change in 1.73.0: `sold`/`validated` used to count ticket rows (QR) and included refunded items. Meant for polling (the dashboard polls every 20 s).
  *
  * `scope` narrows like the dashboard selector: `all` (default), `own` (only the workspace's own shows; hosted shows are excluded), `partner:<orgId>` (shows shared with that partner). An event-scoped API key only sees its events.
  *
@@ -4986,7 +5093,7 @@ export const postEventDatesIdAccessClose = <
  *
  * Pagination: pass `nextCursor` back as `cursor` (opaque); `null` means no more pages. `eventDate` must belong to the event, otherwise all dates are used (`selectedDateId` echoes the one applied). `onlyAbandoned=true` keeps journeys that picked seats and did not pay (excludes sales still PENDING).
  *
- * Personal data: `personName`/`personEmail` come from the buyer account or what was typed at checkout — the same data `GET /sales` returns. Device identifiers never leave the server (`threadId` is a hash).
+ * Personal data: `personName`/`personEmail` come from the buyer account or what was typed at checkout — the same data `GET /sales` returns, with the same limit: `personName` is `null` unless the caller is `ADMIN` in the active workspace or uses its enterprise service key. Device identifiers never leave the server (`threadId` is a hash).
  *
  * Errors (`error.code`): 400 `BAD_REQUEST` (missing `event`, invalid `limit`/`onlyAbandoned`), 404 (event not found, not visible, or outside the key's `event_scope`).
  */
@@ -6132,7 +6239,7 @@ export const getProducts = <ThrowOnError extends boolean = false>(
  * - 400 `INVALID_LESSON_THUMBNAIL`: a lesson `thumbnailUrl` is not an image of this workspace's media library.
  * - 400 `INVALID_LESSON_VIDEO`: a lesson `videoId` is not a course video of this workspace, or is linked to another product.
  * - 400 `DUPLICATE_LESSON_VIDEO`: the same `videoId` is used in two lessons.
- * - 403 `LIVE_LESSONS_PLAN_REQUIRED`: a lesson has `isLive: true` and the workspace plan does not include streaming (Icon).
+ * - 403 `LIVE_LESSONS_PLAN_REQUIRED`: a lesson has `isLive: true` and the workspace plan does not include streaming (Star or higher).
  * - 403 `EVENT_SCOPE_FORBIDDEN`: the key is restricted to specific events.
  */
 export const postProducts = <ThrowOnError extends boolean = false>(
@@ -6236,7 +6343,7 @@ export const getProductsId = <ThrowOnError extends boolean = false>(
  * - 400 `INVALID_LESSON_THUMBNAIL`: a lesson `thumbnailUrl` is not an image of this workspace's media library.
  * - 400 `INVALID_LESSON_VIDEO`: a lesson `videoId` is not a course video of this workspace, or is linked to another product.
  * - 400 `DUPLICATE_LESSON_VIDEO`: the same `videoId` is used in two lessons.
- * - 403 `LIVE_LESSONS_PLAN_REQUIRED`: a lesson has `isLive: true` and the workspace plan does not include streaming (Icon).
+ * - 403 `LIVE_LESSONS_PLAN_REQUIRED`: a lesson has `isLive: true` and the workspace plan does not include streaming (Star or higher).
  * - 400 `MODULES_REQUIRED`: `type` or `unlockMode` changes without `modules`.
  * - 403 `EVENT_SCOPE_FORBIDDEN`: the key is restricted to specific events.
  * - 404 `NOT_FOUND`: the product does not exist, was deleted or belongs to another workspace.
@@ -6275,7 +6382,7 @@ export const patchProductsId = <ThrowOnError extends boolean = false>(
  *
  * Errors (`error.code`):
  * - 403 `EVENT_SCOPE_FORBIDDEN`: the key is restricted to specific events.
- * - 403 `LIVE_LESSONS_PLAN_REQUIRED`: the course has live lessons and the workspace plan does not include streaming (Icon).
+ * - 403 `LIVE_LESSONS_PLAN_REQUIRED`: the course has live lessons and the workspace plan does not include streaming (Star or higher).
  * - 404 `NOT_FOUND`: the product does not exist, was deleted or belongs to another workspace.
  */
 export const postProductsIdStatus = <ThrowOnError extends boolean = false>(
@@ -6724,7 +6831,7 @@ export const getWebsite = <ThrowOnError extends boolean = false>(
 
 /**
  * Save the workspace website configuration
- * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same action as "Save" in the dashboard's Website editor. FULL replacement: every field is required; `null` clears an optional text. Read `GET /website` first and send everything back. Shared columns: `name`, `bio`, `instagramUrl`, `tiktokUrl` and `youtubeUrl` are the same workspace columns that `PATCH /organization/profile` edits (`artist.name`, `artist.bio`, `social.*`) — a PUT with `null` here wipes them there too. An empty `name` is not accepted, and unlike the profile it is NOT mirrored to the brand. The profile photo and cover are NOT edited here (see `PATCH /organization`). Returns the saved configuration.
+ * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same action as "Save" in the dashboard's Website editor. FULL replacement: every field is required; `null` clears an optional text. Read `GET /website` first and send everything back. Shared columns: `name`, `bio`, `instagramUrl`, `tiktokUrl` and `youtubeUrl` are the same workspace columns that `PATCH /organization/profile` edits (`artist.name`, `artist.bio`, `social.*`) — a PUT with `null` here wipes them there too. An empty `name` is not accepted, and unlike the profile it is NOT mirrored to the brand. The profile photo and cover are NOT edited here (see `PATCH /organization`). Publishes immediately: the unpublished draft of the dashboard editor (autosaved until "Publish changes") is neither read nor cleared, and the Spotify link, primary button and per-section titles/counts set from the dashboard are left as they are. Returns the saved configuration.
  *
  * Errors (`error.code`):
  * - 403 `FEATURE_LOCKED`: the workspace plan does not include the custom landing.
@@ -6827,8 +6934,45 @@ export const getSite = <ThrowOnError extends boolean = false>(
 };
 
 /**
+ * Update the workspace's own headless site (config and identity)
+ * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same action as "Save" in the dashboard's "Mi sitio" screen (`/dashboard/sitio`), with the same rules. Send `config` (SiteConfig v1, FULL replacement: read `GET /site` first), `identity` (partial) or both. Having a site is the entitlement: there is no extra plan check, as in the dashboard. A PAUSED site can be edited. The site is notified to refresh after each save. Returns the saved site.
+ *
+ * Errors (`error.code`):
+ * - 404 `NOT_FOUND`: the workspace has no site.
+ * - 422 `UNPROCESSABLE_ENTITY`: invalid body (neither `config` nor `identity`, a non-https social link, a bio over 5000 characters, an invalid config).
+ * - 429 `RATE_LIMITED`: more than 30 saves per minute for this workspace (shared with the dashboard); wait `Retry-After`.
+ * - 403 `EVENT_SCOPE_FORBIDDEN`: the key is restricted to specific events.
+ */
+export const putSite = <ThrowOnError extends boolean = false>(
+	options: Options<PutSiteData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).put<
+		PutSiteResponse,
+		PutSiteError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				name: "Authorization",
+				type: "apiKey",
+			},
+			{
+				name: "x-api-key",
+				type: "apiKey",
+			},
+		],
+		url: "/site",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
  * Update the organization's public identity
- * Minimum role: `ADMIN`, and the user must be OWNER/ADMIN of the umbrella organization of the active workspace (`X-Workspace-Id`). Same action as the identity card in the dashboard's organization settings: public name, profile photo and cover. Partial: absent fields keep their value; `null` clears an image. The name is mirrored to the primary workspace. The slug (public URL) cannot be changed here. Returns the organization.
+ * Minimum role: `ADMIN`, and the user must be OWNER/ADMIN of the umbrella organization of the active workspace (`X-Workspace-Id`). Same action as the identity card in the dashboard's organization settings: public name, profile photo and cover. Partial: absent fields keep their value; `null` clears an image. The name is mirrored to the primary workspace. If the organization has exactly one owner, that owner's account name (the menu) is set to the brand name sent here, including when the account was created with a different one. With more than one owner, no account is renamed. The slug (public URL) cannot be changed here. Returns the organization.
  *
  * Errors (`error.code`):
  * - 403 `ORG_ADMIN_REQUIRED`: the user is not OWNER/ADMIN of the organization.
@@ -6933,12 +7077,13 @@ export const getOrganizationProfile = <ThrowOnError extends boolean = false>(
 
 /**
  * Update the workspace profile
- * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same actions as the four cards of the dashboard's Profile screen, as optional sections: `artist` (name, slug, bio, type, country, timezone), `visual` (brand photo/cover, stored on the umbrella organization), `contact` and `social`. Partial: only the fields sent are written; absent fields keep their value and `null` clears an optional one. Sections are applied in order artist → visual → contact → social; if one fails, the earlier ones stay saved. Changing `artist.slug` changes the workspace's URLs. `visual` and `artist.name` write organization-level columns (the brand photo/cover and the brand name mirror), so they additionally require the user to be OWNER/ADMIN of the umbrella organization — checked before ANY section is written (stricter than the dashboard, same rule as `PATCH /organization`). Returns the updated profile.
+ * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same actions as the four cards of the dashboard's Profile screen, as optional sections: `artist` (name, slug, bio, type, country, timezone), `visual` (brand photo/cover, stored on the umbrella organization), `contact` and `social`. Partial: only the fields sent are written; absent fields keep their value and `null` clears an optional one. Sections are applied in order artist → visual → contact → social; if one fails, the earlier ones stay saved. Changing `artist.slug` changes the workspace's URLs. On the brand's home workspace, a slug that actually changed is also written as the public URL, in the same transaction; resending the current workspace slug leaves a divergent public URL untouched. Sending `artist.name` from the brand home, or changing the brand name, also sets the sole owner's account name (the menu) to that name, including when the account was created with a different one. With more than one owner, no account is renamed. `visual` and `artist.name` write organization-level columns (the brand photo/cover and the brand name mirror), so they additionally require the user to be OWNER/ADMIN of the umbrella organization — checked before ANY section is written (stricter than the dashboard, same rule as `PATCH /organization`). Returns the updated profile.
  *
  * Errors (`error.code`):
  * - 403 `ORG_ADMIN_REQUIRED`: `visual` or `artist.name` sent by a user who is not OWNER/ADMIN of the organization (nothing is written).
- * - 409 `SLUG_TAKEN`: `artist.slug` is used by another workspace, including deleted ones (nothing is written).
+ * - 409 `SLUG_TAKEN`: `artist.slug` is used by another workspace, including deleted ones, or the public URL is already taken by another organization (nothing is written).
  * - 409 `ORG_NOT_INITIALIZED`: `visual` sent but the workspace has no umbrella organization (nothing is written).
+ * - 403 `ACCESS_EXPIRED`: the key owner's access to the workspace has expired or was revoked (nothing is written; reading the profile still works).
  * - 403 `EVENT_SCOPE_FORBIDDEN`: the key is restricted to specific events.
  */
 export const patchOrganizationProfile = <ThrowOnError extends boolean = false>(
@@ -8198,64 +8343,6 @@ export const postCustomerLivesIdChatMessages = <
 			},
 		],
 		url: "/customer/lives/{id}/chat/messages",
-		...options,
-		headers: {
-			"Content-Type": "application/json",
-			...options?.headers,
-		},
-	});
-};
-
-/**
- * Raffle form definition for an enterprise landing
- * Requires an enterprise service API key; the raffle belongs to the key's organization (404 for a raffle of another organization, a deleted one or an unknown slug). The organization must be on the Legend plan (403 otherwise). `kind` is `raffle` (a winner is drawn) or `form` (responses only). `status` is `closed` when the organizer closed sign-ups, `closesAt` has passed or a winner was drawn. Choice fields (`select`, `radio`, `checkboxes`) carry `options`. A stored definition that no longer validates responds 500 `RAFFLE_DEFINITION_INVALID` (never an empty form). Entries and the winner are never exposed.
- */
-export const getRafflesSlug = <ThrowOnError extends boolean = false>(
-	options: Options<GetRafflesSlugData, ThrowOnError>,
-) => {
-	return (options.client ?? _heyApiClient).get<
-		GetRafflesSlugResponse,
-		GetRafflesSlugError,
-		ThrowOnError
-	>({
-		security: [
-			{
-				name: "Authorization",
-				type: "apiKey",
-			},
-			{
-				name: "x-api-key",
-				type: "apiKey",
-			},
-		],
-		url: "/raffles/{slug}",
-		...options,
-	});
-};
-
-/**
- * Enter a raffle from an enterprise landing (anonymous)
- * Requires an enterprise service API key; the raffle belongs to the key's organization (404 otherwise). No FreeTicket account is needed. The organization must be on the Legend plan (403). The body is validated against the raffle definition: required fields, types, `min`/`max`, length (text 200, textarea 2000 by default), option ids of `select`/`radio` (a string) and `checkboxes` (an array, no duplicates), `date` as a real `YYYY-MM-DD`, unknown keys and unknown option ids rejected and every required consent `true`; errors come back as 422 `VALIDATION` with `error.fields` = { [fieldId | "email" | consentId]: message }. The email is trimmed and lowercased; one entry per email: a second one responds 409 `ALREADY_ENTERED`. A closed raffle (closed by the organizer, `closesAt` passed or winner drawn) responds 409 `RAFFLE_CLOSED`. Unknown keys are reported for at most 20 keys. The email is also canonicalized for uniqueness (lowercase, no `+tag`, and for Gmail no dots and googlemail.com = gmail.com). Bodies over 64 KB respond 413 `PAYLOAD_TOO_LARGE`. Rate limited to 10 attempts/min per email (429 `RATE_LIMITED` with `Retry-After`). Invalid JSON responds 400. A stored definition that no longer validates responds 500 `RAFFLE_DEFINITION_INVALID` and nothing is stored. A 201 is only returned once the entry is stored. After a 201 the entrant gets a confirmation email (best-effort, sent after the response; a delivery failure does not undo the entry).
- */
-export const postRafflesSlugEntries = <ThrowOnError extends boolean = false>(
-	options: Options<PostRafflesSlugEntriesData, ThrowOnError>,
-) => {
-	return (options.client ?? _heyApiClient).post<
-		PostRafflesSlugEntriesResponse,
-		PostRafflesSlugEntriesError,
-		ThrowOnError
-	>({
-		security: [
-			{
-				name: "Authorization",
-				type: "apiKey",
-			},
-			{
-				name: "x-api-key",
-				type: "apiKey",
-			},
-		],
-		url: "/raffles/{slug}/entries",
 		...options,
 		headers: {
 			"Content-Type": "application/json",

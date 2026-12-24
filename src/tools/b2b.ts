@@ -78,7 +78,7 @@ import {
 	postMerchOrdersLookup,
 } from "../client/sdk.gen";
 import { clientHeaders } from "../client-headers";
-import { read, write } from "../tool-meta";
+import { read, WEBHOOKS_PAUSED, write } from "../tool-meta";
 import { uiTool } from "../ui";
 import {
 	ATTENDEE_FIELDS,
@@ -346,7 +346,9 @@ export function registerB2bTools(
 	);
 	server.tool(
 		"sales_tickets",
-		"Individual tickets and attendees of a sale (GET /sales/{id}/tickets).",
+		"Individual tickets and attendees of a sale (GET /sales/{id}/tickets). " +
+			"`voidedAt` present = the organizer voided that ticket: it does not " +
+			"open the door, and it is not a refund.",
 		{ id: z.string().describe("Sale id"), verbose: verboseParam },
 		read("sales_tickets"),
 		async ({ id, verbose }) =>
@@ -436,7 +438,7 @@ export function registerB2bTools(
 		"Lists the webhooks the organizer registered to receive sale events " +
 			"(sale.confirmed, sale.refunded) at their own URL, with url, " +
 			"subscribed events and whether each is active (GET /webhooks). Signing " +
-			`secrets are not returned.${ACROSS}`,
+			`secrets are not returned.${WEBHOOKS_PAUSED}${ACROSS}`,
 		{ ...paging, workspace: workspaceParam },
 		async ({ workspace, ...q }) =>
 			runWorkspaceList(ctx, workspace, q.limit, (c, limit) =>
@@ -728,6 +730,7 @@ export function registerB2bTools(
 	server.tool(
 		"reports_export_attendees",
 		"Attendee export — one row per ticket (GET /reports/exports/attendees). " +
+			"`ticketKind` is `paid` or `courtesy`; voided tickets are left out. " +
 			"Trimmed view by default (no phone or document); `verbose` returns every column.",
 		{ ...exportFilters, verbose: verboseParam },
 		read("reports_export_attendees"),

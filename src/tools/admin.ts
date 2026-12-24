@@ -75,7 +75,10 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 		"Lists tenants/workspaces cross-tenant (GET /api/admin/workspaces).",
 		{
 			q: z.string().optional().describe("Search by name/slug"),
-			status: z.string().optional().describe("Filter by status"),
+			status: z
+				.enum(["active", "suspended", "deleted", "all"])
+				.optional()
+				.describe("Filter by status"),
 			limit: limitParam,
 			cursor: z.string().optional().describe("Pagination cursor"),
 		},
@@ -88,7 +91,10 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 		"Lists global users cross-tenant (GET /api/admin/users).",
 		{
 			q: z.string().optional().describe("Search by name/email"),
-			role: z.string().optional().describe("Filter by role"),
+			role: z
+				.enum(["SUPER_ADMIN", "ADMIN", "STAFF", "VIEWER", "MINCULTURA"])
+				.optional()
+				.describe("Filter by role"),
 			limit: limitParam,
 			cursor: z.string().optional(),
 		},
@@ -248,7 +254,14 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 		{
 			id: z.string().describe("User id"),
 			role: z
-				.enum(["SUPER_ADMIN", "ADMIN", "STAFF", "VIEWER", "MINCULTURA"])
+				.enum([
+					"SUPER_ADMIN",
+					"ADMIN",
+					"STAFF",
+					"VIEWER",
+					"MINCULTURA",
+					"MERCH_MANAGER",
+				])
 				.optional(),
 			banned: z.boolean().optional(),
 		},

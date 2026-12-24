@@ -109,10 +109,16 @@ import {
 	putWebsite,
 	putWebsitePublished,
 } from "../client/sdk.gen";
-import { write } from "../tool-meta";
+import { WEBHOOKS_PAUSED, write } from "../tool-meta";
 
 /** Remind the agent in the description, not only in the annotation. */
 const CONFIRM = " ⚠️ Irreversible: confirm with the human before running it.";
+
+/** Shared by the ticket type writes. */
+const CAPACITY =
+	"Tickets for sale. On a seated event the seat map zone decides: use its " +
+	"number of seats; saving the event in the dashboard recalculates it from " +
+	"the map";
 
 /** Shared by the three tools that can put the first price on an event (1.60). */
 const PAID_ON_PUBLIC =
@@ -376,7 +382,7 @@ export function registerB2bWriteTools(
 				.max(9999999999)
 				.describe("Price in the given currency"),
 			currency: z.enum(["COP"]).default("COP").describe("Only COP"),
-			capacity: z.number().int().describe("Stock total"),
+			capacity: z.number().int().describe(CAPACITY),
 			maxPerOrder: z.number().int().describe("Max per order"),
 			isVisible: z.boolean(),
 			organizerAbsorbsFee: z
@@ -410,7 +416,7 @@ export function registerB2bWriteTools(
 			description: z.string().nullish(),
 			price: z.number().min(0).max(9999999999).optional(),
 			currency: z.string().optional(),
-			capacity: z.number().int().positive().optional().describe("Stock total"),
+			capacity: z.number().int().positive().optional().describe(CAPACITY),
 			maxPerOrder: z.number().int().positive().optional(),
 			isVisible: z.boolean().optional(),
 			organizerAbsorbsFee: z.boolean().optional(),
@@ -445,9 +451,12 @@ export function registerB2bWriteTools(
 		"sales_create",
 		"Issues tickets to a buyer without going through checkout " +
 			"(POST /sales): `comp: true` gives complimentary tickets at price 0 " +
-			"(counted apart from paid sales in reports); `comp: false` records a " +
-			"sale paid outside FreeTicket (e.g. cash at the box office). Nothing is " +
-			"charged to the buyer. The sale is created CONFIRMED with one QR per " +
+			"(counted apart from paid sales in reports). The attendee pays 0, but " +
+			"the organizer IS charged a flat courtesy fee per ticket plus VAT, " +
+			"deducted from their settlement: the response has it in `serviceFee` " +
+			"and `iva`. Tell the user before issuing them. `comp: false` records a " +
+			"sale paid outside FreeTicket (e.g. cash at the box office); the buyer " +
+			"is not charged here. The sale is created CONFIRMED with one QR per " +
 			"ticket and consumes stock; on seated events the seats are booked in " +
 			"seats.io. Requires ADMIN. Undo it with `sales_cancel`.",
 		{
@@ -465,7 +474,12 @@ export function registerB2bWriteTools(
 				)
 				.describe("Order items"),
 			channel: z.enum(["WEB", "MOBILE", "POS", "ADMIN"]),
-			comp: z.boolean().describe("true = comp (no charge)"),
+			comp: z
+				.boolean()
+				.describe(
+					"true = complimentary: the attendee pays 0 and the organizer is " +
+						"charged the courtesy fee",
+				),
 			notes: z.string().optional(),
 		},
 		// openWorld: books the seats in seats.io on numbered events.
@@ -600,7 +614,7 @@ export function registerB2bWriteTools(
 	server.tool(
 		"staff_update_role",
 		"Changes the role of a staff member in this workspace, which sets what " +
-			"they can do: SUPER_ADMIN/ADMIN manage everything (sales, refunds, " +
+			"they can do: ADMIN manages everything (sales, refunds, " +
 			"staff), STAFF validates tickets at the door, VIEWER only reads, " +
 			"MERCH_MANAGER only runs the merch store, MINCULTURA is the Ministry " +
 			"of Culture auditor that only sees the global sales report " +
@@ -610,17 +624,11 @@ export function registerB2bWriteTools(
 			"effect immediately; confirm with the user first.",
 		{
 			id: z.string().describe("Member id"),
-			role: z.enum([
-				"SUPER_ADMIN",
-				"ADMIN",
-				"STAFF",
-				"VIEWER",
-				"MINCULTURA",
-				"MERCH_MANAGER",
-			]),
+			// SUPER_ADMIN is a platform role, not a staff role: not offered here.
+			role: z.enum(["ADMIN", "STAFF", "VIEWER", "MINCULTURA", "MERCH_MANAGER"]),
 		},
 		// destructive: a demotion removes access the member relied on, and a
-		// promotion to ADMIN/SUPER_ADMIN hands over refunds and staff control.
+		// promotion to ADMIN hands over refunds and staff control.
 		write("staff_update_role", { destructive: true }),
 		async ({ id, role }) =>
 			run(patchStaffIdRole({ path: { id }, body: { role }, client })),
@@ -678,7 +686,7 @@ export function registerB2bWriteTools(
 	);
 	server.tool(
 		"webhooks_create",
-		"Registers a webhook for sale events (POST /webhooks).",
+		`Registers a webhook for sale events (POST /webhooks).${WEBHOOKS_PAUSED}`,
 		{
 			url: z.string().url().describe("Endpoint that receives the events"),
 			events: z
@@ -695,7 +703,7 @@ export function registerB2bWriteTools(
 		"webhooks_update",
 		"Edits a webhook — url, events or active — keeping its signing secret " +
 			"(PATCH /webhooks/{id}). Prefer it over delete + create, which rotates " +
-			"the secret.",
+			`the secret.${WEBHOOKS_PAUSED}`,
 		{
 			id: z.string().describe("Webhook id"),
 			url: z.string().url().optional(),
@@ -711,7 +719,9 @@ export function registerB2bWriteTools(
 	);
 	server.tool(
 		"webhooks_delete",
-		`Deletes a webhook (DELETE /webhooks/{id}).${CONFIRM}`,
+		"Deletes a webhook (DELETE /webhooks/{id}). Deliveries are paused " +
+			"platform-wide, so an idle webhook is not a broken one: do not delete " +
+			`it for that.${CONFIRM}`,
 		{ id: z.string().describe("Webhook id") },
 		write("webhooks_delete", { destructive: true }),
 		async ({ id }) => run(deleteWebhooksId({ path: { id }, client })),
@@ -2269,6 +2279,9 @@ export function registerB2bWriteTools(
 		"staff_access_set",
 		"REPLACES what a staff member can do in the active workspace " +
 			"(PUT /staff/{id}/access): whatever the body leaves out is removed. " +
+			"Before calling it, get the member's CURRENT access and send back " +
+			"everything that must stay. No tool returns it (`staff_get` only has " +
+			"the role): ask the user to read it in the dashboard staff page. " +
 			"`accessType`: `admin` (everything; only a SUPER_ADMIN grants it), " +
 			"`validador` (ticket validation only, limited to `validatorEventIds`, " +
 			"empty = every event), `personalizado` (only the listed `sections`; " +
@@ -2284,6 +2297,7 @@ export function registerB2bWriteTools(
 						"inicio",
 						"eventos",
 						"validar",
+						"ventas",
 						"membresias",
 						"contenido",
 						"productos",

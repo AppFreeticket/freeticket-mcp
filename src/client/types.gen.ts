@@ -6,6 +6,12 @@ export type _Error = {
 		message: string;
 		retryable: boolean;
 		details?: unknown;
+		/**
+		 * Per-field validation messages, keyed by field id (e.g. a raffle field id, `"email"` or a consent id). Only on form-style 422 `VALIDATION` errors, currently `POST /raffles/{slug}/entries`.
+		 */
+		fields?: {
+			[key: string]: string;
+		};
 	};
 };
 
@@ -246,6 +252,30 @@ export type TicketType = {
 	buyerTotal: number;
 	seatsioCategoryKey: string | null;
 	/**
+	 * Cumulative cap per buyer on this ticket type across all their orders. null = no per-buyer cap.
+	 */
+	maxPerCustomer: number | null;
+	/**
+	 * Display order (ascending).
+	 */
+	sortOrder: number;
+	/**
+	 * Post-purchase instructions shown to the buyer.
+	 */
+	instructions: string | null;
+	/**
+	 * Brand accent color token.
+	 */
+	accentColor: string | null;
+	/**
+	 * Members-only gate: only active members of this membership plan can buy. null = open to everyone.
+	 */
+	membersOnlyPlanId: string | null;
+	/**
+	 * Ticket type's own image.
+	 */
+	imageUrl: string | null;
+	/**
 	 * Price stages preceding the final price, ordered by `sortOrder`. `[]` = fixed price. Absent if the response does not include them.
 	 */
 	priceStages?: Array<TicketPriceStage>;
@@ -376,6 +406,19 @@ export type EventDateUpdate = {
 	maxPerCustomer?: number | null;
 };
 
+export type TicketPriceStageInput = {
+	name: string;
+	price: number;
+	/**
+	 * Instant this stage closes: RFC 3339 with `Z` or an offset (e.g. `2026-09-14T23:00:00Z`). Without an offset it is read as wall time in the event date's timezone. Must be before the event date starts and later than the previous stage's. null/absent = no date cutoff.
+	 */
+	endsAt?: string | null;
+	/**
+	 * Tickets at this price (cumulative cutoff across stages). null/absent = no quantity cutoff. Each stage needs a date or a quantity cutoff; the sum cannot exceed `capacity`.
+	 */
+	quantity?: number | null;
+};
+
 export type TicketTypeCreate = {
 	eventDateId: string;
 	name: string;
@@ -389,6 +432,35 @@ export type TicketTypeCreate = {
 	saleStartsAt?: string | null;
 	saleEndsAt?: string | null;
 	seatsioCategoryKey?: string | null;
+	/**
+	 * Price stages BEFORE the final `price`, in order (max 5). Replaces all existing stages; `[]` = fixed price; absent = keep the current ones.
+	 */
+	priceStages?: Array<TicketPriceStageInput>;
+	/**
+	 * Cumulative cap per buyer on this ticket type. Defaults to 6 on create.
+	 */
+	maxPerCustomer?: number;
+	sortOrder?: number;
+	/**
+	 * Post-purchase instructions shown to the buyer. null clears.
+	 */
+	instructions?: string | null;
+	/**
+	 * Brand accent color token: one of `#FFD102`, `#1EBBB2`, `#8505DC`, `#E5484D`, `#000000`. null clears.
+	 */
+	accentColor?: string | null;
+	/**
+	 * Members-only gate. true requires `membersOnlyPlanId` (a plan of this workspace, or of an artist linked to this event who consented); false removes the gate; absent = keep it as is.
+	 */
+	membersOnlyEnabled?: boolean;
+	/**
+	 * Plan of the members-only gate. Only accepted together with `membersOnlyEnabled: true`; the one exception is `null` with `membersOnlyEnabled: false`. Sent without `membersOnlyEnabled: true` it is rejected with 422 (`error.details[0].path` = `membersOnlyPlanId`) instead of being ignored, so the ticket type never goes on sale to the public while the client believes it is restricted to members.
+	 */
+	membersOnlyPlanId?: string | null;
+	/**
+	 * Ticket type's own image (URL). null clears.
+	 */
+	imageUrl?: string | null;
 };
 
 export type TicketTypeUpdate = {
@@ -406,6 +478,35 @@ export type TicketTypeUpdate = {
 	saleStartsAt?: string | null;
 	saleEndsAt?: string | null;
 	seatsioCategoryKey?: string | null;
+	/**
+	 * Price stages BEFORE the final `price`, in order (max 5). Replaces all existing stages; `[]` = fixed price; absent = keep the current ones.
+	 */
+	priceStages?: Array<TicketPriceStageInput>;
+	/**
+	 * Cumulative cap per buyer on this ticket type. Defaults to 6 on create.
+	 */
+	maxPerCustomer?: number;
+	sortOrder?: number;
+	/**
+	 * Post-purchase instructions shown to the buyer. null clears.
+	 */
+	instructions?: string | null;
+	/**
+	 * Brand accent color token: one of `#FFD102`, `#1EBBB2`, `#8505DC`, `#E5484D`, `#000000`. null clears.
+	 */
+	accentColor?: string | null;
+	/**
+	 * Members-only gate. true requires `membersOnlyPlanId` (a plan of this workspace, or of an artist linked to this event who consented); false removes the gate; absent = keep it as is.
+	 */
+	membersOnlyEnabled?: boolean;
+	/**
+	 * Plan of the members-only gate. Only accepted together with `membersOnlyEnabled: true`; the one exception is `null` with `membersOnlyEnabled: false`. Sent without `membersOnlyEnabled: true` it is rejected with 422 (`error.details[0].path` = `membersOnlyPlanId`) instead of being ignored, so the ticket type never goes on sale to the public while the client believes it is restricted to members.
+	 */
+	membersOnlyPlanId?: string | null;
+	/**
+	 * Ticket type's own image (URL). null clears.
+	 */
+	imageUrl?: string | null;
 };
 
 export type EventSchedule = {
@@ -459,10 +560,17 @@ export type SaleItem = {
 	quantity: number;
 	unitPrice: number;
 	subtotal: number;
-	ticketCode: string;
+	/**
+	 * The ticket's QR credential. `null` unless the caller is `ADMIN` in the active workspace, without section limits; never an empty string.
+	 */
+	ticketCode: string | null;
 	checkedInAt: string | null;
 	seatLabel: string | null;
 	refundedAt: string | null;
+	/**
+	 * Instant (ISO 8601, UTC) at which the organizer voided this ticket, or null. A voided ticket does not open the door and voiding cannot be undone. It is NOT a refund: the sale and its amounts stay the same.
+	 */
+	voidedAt: string | null;
 };
 
 export type Sale = {
@@ -476,10 +584,22 @@ export type Sale = {
 	iva: number;
 	total: number;
 	currency: string;
-	buyerName: string;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
+	buyerName: string | null;
 	buyerEmail: string;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
 	buyerPhone: string | null;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
 	buyerDocumentType: string | null;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
 	buyerDocumentNumber: string | null;
 	organizationId: string | null;
 	paymentProvider: string | null;
@@ -505,10 +625,22 @@ export type SaleDetail = {
 	iva: number;
 	total: number;
 	currency: string;
-	buyerName: string;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
+	buyerName: string | null;
 	buyerEmail: string;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
 	buyerPhone: string | null;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
 	buyerDocumentType: string | null;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
 	buyerDocumentNumber: string | null;
 	organizationId: string | null;
 	paymentProvider: string | null;
@@ -540,6 +672,18 @@ export type MembershipPlan = {
 		merch: boolean;
 	};
 	isActive: boolean;
+	/**
+	 * Hidden plans must not be listed publicly; direct link only.
+	 */
+	isHidden: boolean;
+	/**
+	 * Member limit; null means no limit.
+	 */
+	maxMembers: number | null;
+	/**
+	 * From this instant nobody new can join; renewals continue.
+	 */
+	enrollmentClosesAt: string | null;
 	sortOrder: number;
 	createdAt: string;
 };
@@ -630,9 +774,30 @@ export type RoleUpdate = {
 export type ReportSummary = {
 	period: string;
 	currency: string;
+	/**
+	 * Total of PAID CONFIRMED sales in the period (courtesies excluded).
+	 */
 	revenue: number;
+	/**
+	 * PAID tickets: sum of `quantity` of CONFIRMED non-courtesy sales, excluding refunded items. Courtesies are in `courtesyTickets`. A sale at 0 by a 100% discount or a free ticket type is a paid sale (real buyer), not a courtesy.
+	 */
 	ticketsSold: number;
+	/**
+	 * Courtesy (complimentary) tickets: sum of `quantity` of CONFIRMED courtesy sales (dashboard, courtesy codes, `POST /sales` with `comp: true`), excluding refunded items.
+	 */
+	courtesyTickets: number;
+	/**
+	 * `ticketsSold + courtesyTickets`: every ticket issued, which is what takes capacity.
+	 */
+	ticketsIssued: number;
+	/**
+	 * Number of PAID CONFIRMED sales (orders). Courtesy sales are counted in `courtesySales`.
+	 */
 	salesCount: number;
+	/**
+	 * Number of CONFIRMED courtesy sales (orders).
+	 */
+	courtesySales: number;
 	activeMemberships: number;
 };
 
@@ -685,7 +850,7 @@ export type ExportSaleItem = {
 
 export type ExportBuyer = {
 	reference: string;
-	name: string;
+	name: string | null;
 	email: string;
 	phone: string | null;
 	documentType: string | null;
@@ -699,12 +864,12 @@ export type ExportBuyer = {
 
 export type ExportAttendee = {
 	reference: string;
-	name: string;
+	name: string | null;
 	email: string;
 	phone: string | null;
 	documentType: string | null;
 	documentNumber: string | null;
-	ticketCode: string;
+	ticketCode: string | null;
 	quantity: number;
 	checkedInAt: string | null;
 	checkedInSource: string | null;
@@ -715,11 +880,15 @@ export type ExportAttendee = {
 	ticketTypeId: string;
 	ticketTypeName: string;
 	saleStatus: "PENDING" | "CONFIRMED" | "ABANDONED" | "CANCELLED" | "REFUNDED";
+	/**
+	 * `courtesy` when the ticket comes from a courtesy sale (dashboard, courtesy code or `POST /sales` with `comp: true`); `paid` otherwise, including sales at 0 by a 100% discount or a free ticket type.
+	 */
+	ticketKind: "paid" | "courtesy";
 	createdAt: string;
 };
 
 export type ExportSubscriber = {
-	name: string;
+	name: string | null;
 	email: string;
 	plan: string;
 	status: string;
@@ -772,6 +941,10 @@ export type EventViewerInviteResult = {
 	id: string;
 	email: string;
 	createdAt: string;
+	/**
+	 * The person's access to the active workspace has expired: they cannot see the statistics until it is renewed.
+	 */
+	accessExpired?: boolean;
 	/**
 	 * Deprecated, never sent: it revealed whether the email already had a FreeTicket account.
 	 * @deprecated
@@ -833,6 +1006,7 @@ export type StaffAccessUpdate = {
 		| "inicio"
 		| "eventos"
 		| "validar"
+		| "ventas"
 		| "membresias"
 		| "contenido"
 		| "productos"
@@ -895,10 +1069,22 @@ export type SaleRefundResult = {
 	iva: number;
 	total: number;
 	currency: string;
-	buyerName: string;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
+	buyerName: string | null;
 	buyerEmail: string;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
 	buyerPhone: string | null;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
 	buyerDocumentType: string | null;
+	/**
+	 * Buyer personal data. `null` unless the caller is `ADMIN` in the active workspace, without section limits, or uses its enterprise service key.
+	 */
 	buyerDocumentNumber: string | null;
 	organizationId: string | null;
 	paymentProvider: string | null;
@@ -916,7 +1102,14 @@ export type SaleRefundResult = {
 		refundedItemIds: Array<string>;
 		saleRefunded: boolean;
 		gatewayRefunded: boolean;
-		seats: "blocked" | "block_failed" | "released" | "release_failed" | "none";
+		seats:
+			| "blocked"
+			| "block_failed"
+			| "already_resold"
+			| "released"
+			| "release_failed"
+			| "none";
+		seatsResold?: boolean;
 	};
 };
 
@@ -928,10 +1121,13 @@ export type SaleItemTransfer = {
 	saleId: string;
 	itemId: string;
 	/**
-	 * New ticket code (the previous QR is void).
+	 * New ticket code (the previous QR is void). `null` unless the caller is `ADMIN` without section limits.
 	 */
-	ticketCode: string;
-	holderName: string;
+	ticketCode: string | null;
+	/**
+	 * Name in the recipient's account. `null` unless the caller is `ADMIN` without section limits.
+	 */
+	holderName: string | null;
 	holderEmail: string;
 	transferredAt: string;
 };
@@ -945,6 +1141,9 @@ export type CourtesyRecipient = {
 	saleId: string;
 	name: string;
 	email: string;
+	/**
+	 * true when the tickets are being resent. false when there was nothing to send: every ticket of the sale was voided or transferred.
+	 */
 	resent: boolean;
 	/**
 	 * true when the email changed: the previous QR codes are void (transferred tickets keep theirs).
@@ -968,17 +1167,62 @@ export type CourtesySeats = {
 export type ReportByEventRow = {
 	eventId: string;
 	eventName: string;
+	/**
+	 * Gross `total` of the event's PAID sales with the requested `status` (courtesies excluded). Not reduced by partial refunds: an individually refunded item drops out of the ticket counts but its amount stays in `revenue`.
+	 */
 	revenue: number;
+	/**
+	 * PAID tickets: sum of `quantity` of the event's non-courtesy sales with the requested `status` (default CONFIRMED). Individually refunded items are excluded only for `status=CONFIRMED`; with any other status every item counts. Courtesies are in `courtesyTickets`. A sale at 0 by a 100% discount or a free ticket type is a paid sale (real buyer), not a courtesy.
+	 */
 	ticketsSold: number;
+	/**
+	 * Courtesy (complimentary) tickets: sum of `quantity` of the event's courtesy sales with the requested `status` (dashboard or courtesy codes, and `POST /sales` with `comp: true`). Individually refunded items are excluded only for `status=CONFIRMED`.
+	 */
+	courtesyTickets: number;
+	/**
+	 * `ticketsSold + courtesyTickets`: every ticket issued, which is what takes capacity.
+	 */
+	ticketsIssued: number;
+	/**
+	 * Number of PAID sales (orders) of the event with the requested `status`. Courtesy sales are counted in `courtesySales`.
+	 */
 	salesCount: number;
+	/**
+	 * Number of courtesy sales (orders) of the event with the requested `status`.
+	 */
+	courtesySales: number;
+	/**
+	 * Capacity of the event's (non-deleted) ticket types minus `ticketsIssued` (courtesies take capacity too), floored at 0.
+	 */
 	available: number;
 };
 
 export type ReportTimeseriesRow = {
 	bucket: string;
+	/**
+	 * Gross `total` of the bucket's PAID CONFIRMED sales (courtesies excluded). Not reduced by partial refunds: an individually refunded item drops out of the ticket counts but its amount stays in `revenue`.
+	 */
 	revenue: number;
+	/**
+	 * PAID tickets: sum of `quantity` of CONFIRMED non-courtesy sales, excluding refunded items. Courtesies are in `courtesyTickets`. A sale at 0 by a 100% discount or a free ticket type is a paid sale (real buyer), not a courtesy.
+	 */
 	ticketsSold: number;
+	/**
+	 * Courtesy (complimentary) tickets: sum of `quantity` of CONFIRMED courtesy sales (dashboard, courtesy codes, `POST /sales` with `comp: true`), excluding refunded items.
+	 */
+	courtesyTickets: number;
+	/**
+	 * `ticketsSold + courtesyTickets`: every ticket issued, which is what takes capacity.
+	 */
+	ticketsIssued: number;
+	/**
+	 * Number of PAID CONFIRMED sales (orders). Courtesy sales are counted in `courtesySales`.
+	 */
 	salesCount: number;
+	/**
+	 * Number of CONFIRMED courtesy sales (orders).
+	 */
+	courtesySales: number;
 };
 
 export type ReportFinancialsRow = {
@@ -987,17 +1231,49 @@ export type ReportFinancialsRow = {
 	eventDateId: string;
 	startsAt: string;
 	past: boolean;
+	/**
+	 * Paid tickets sold (live items, refunds excluded). Since 1.74.0 it excludes courtesy tickets: see `unitsCourtesy`.
+	 */
 	unitsSold: number;
+	/**
+	 * Courtesy (complimentary) tickets issued (live items, revoked ones excluded). Not part of `unitsSold`. Added in 1.74.0.
+	 */
+	unitsCourtesy: number;
+	/**
+	 * Sum of confirmed sale totals: what buyers paid. Integer COP pesos.
+	 */
 	gross: number;
+	/**
+	 * Service fee + VAT paid by buyers on paid sales: FreeTicket/tax revenue, not the organizer's. Since 1.74.0 it excludes the courtesy charge: see `courtesyCost`. Integer COP pesos.
+	 */
 	platformFee: number;
+	/**
+	 * Ticket face value of paid sales (gross − platformFee). Since 1.74.0 courtesies no longer enter it as a negative amount: see `courtesyCost`. Integer COP pesos.
+	 */
 	facial: number;
+	/**
+	 * Cost of courtesy tickets: the fixed fee + VAT FreeTicket charges the organizer per courtesy ticket. Deducted once from `net`; never income. Added in 1.74.0. Integer COP pesos.
+	 */
+	courtesyCost: number;
+	/**
+	 * Payment gateway fee: actual for MercadoPago, rate-estimated for Wompi and Bold. Integer COP pesos.
+	 */
 	paymentFee: number;
 	wompiSalesWithoutRate: number;
+	/**
+	 * 4x1000 tax on (facial − paymentFee − courtesyCost). Negative when that base is negative (e.g. an event date with only courtesies). Integer COP pesos.
+	 */
 	gmf: number;
+	/**
+	 * ESTIMATED net payable = facial − paymentFee − courtesyCost − gmf, computed live from the sales (rounded once, from the exact value). Negative when the courtesy cost exceeds what was sold: the organizer owes it. Not the settled amount: see `settlementAmount`. Integer COP pesos.
+	 */
 	net: number;
 	currency: string;
 	settlementStatus: ("SENT" | "AWAITING_PAYMENT" | "PAID") | null;
 	settlementId: string | null;
+	/**
+	 * AUTHORITATIVE amount of the issued settlement for this event date, in integer COP pesos; null until one is sent. It differs from `net` by more than rounding: the settlement is computed with the settlement worksheet (rate-based gateway fee instead of the actual MercadoPago fee, a fixed fee per transaction, withholding taxes, the Ministry of Culture contribution, advances, other deductions and the charge for courtesy tickets) or typed by FreeTicket. Use it, not `net`, once present.
+	 */
 	settlementAmount: number | null;
 };
 
@@ -1160,7 +1436,10 @@ export type SubscriptionCancelResult = {
 
 export type SaleTicket = {
 	id: string;
-	ticketCode: string;
+	/**
+	 * The ticket's QR credential. `null` unless the caller is `ADMIN` in the active workspace, without section limits; never an empty string.
+	 */
+	ticketCode: string | null;
 	ticketTypeId: string;
 	ticketTypeName: string;
 	quantity: number;
@@ -1168,6 +1447,10 @@ export type SaleTicket = {
 	checkedInAt: string | null;
 	refundedAt: string | null;
 	refundAmount: number | null;
+	/**
+	 * Instant (ISO 8601, UTC) at which the organizer voided this ticket, or null. A voided ticket does not open the door and voiding cannot be undone. It is NOT a refund: the sale and its amounts stay the same.
+	 */
+	voidedAt: string | null;
 	seatBlocked: boolean;
 };
 
@@ -1229,6 +1512,10 @@ export type TicketAccess = {
 	startsAt: string;
 	ticketTypeName: string;
 	checkedInAt: string | null;
+	/**
+	 * Instant (ISO 8601, UTC) at which the organizer voided this ticket, or null. A voided ticket does not open the door and voiding cannot be undone. It is NOT a refund: the sale and its amounts stay the same. Its `status` is `INVALID`.
+	 */
+	voidedAt: string | null;
 };
 
 export type ApiKeyScope = "read" | "write";
@@ -1309,13 +1596,17 @@ export type CustomerTicketItem = {
 	ticketTypeName: string;
 	quantity: number;
 	/**
-	 * Opaque ticket code. The QR code must encode the validator URL (`https://admin.appfreeticket.com/dashboard/tickets/validar?code=<ticketCode>`). null while the QR gate is closed: it is only delivered for a CONFIRMED purchase whose event starts in 72 hours or less (or already started), the same rule as the buyer portal. Before that, show a countdown to `eventDate.startsAt` minus 72 h and fetch again.
+	 * Opaque ticket code. The QR code must encode the validator URL (`https://admin.appfreeticket.com/dashboard/tickets/validar?code=<ticketCode>`). null while the QR gate is closed: it is only delivered for a CONFIRMED purchase whose event starts in 72 hours or less (or already started), the same rule as the buyer portal. Before that, show a countdown to `eventDate.startsAt` minus 72 h and fetch again. Also null, for good, when the ticket was voided: check `voidedAt` before showing a countdown.
 	 */
 	ticketCode: string | null;
 	/**
 	 * Exact seat for seated events (seats.io), or null.
 	 */
 	seatLabel: string | null;
+	/**
+	 * Instant (ISO 8601, UTC) at which the organizer voided this ticket, or null. A voided ticket does not open the door and voiding cannot be undone. It is NOT a refund: the sale and its amounts stay the same.
+	 */
+	voidedAt: string | null;
 };
 
 export type CustomerSale = {
@@ -2007,7 +2298,7 @@ export type CustomerOrderStatus = {
 	total: number;
 	currency: string;
 	/**
-	 * Tickets. ONLY present when `status` is `approved`; null in any other case (a code handed out before the payment settles would be a valid ticket with no money behind it). Even when approved, each `ticketCode` follows the QR gate described on `CustomerTicketItem`.
+	 * Tickets. ONLY present when `status` is `approved`; null in any other case (a code handed out before the payment settles would be a valid ticket with no money behind it). Even when approved, each `ticketCode` follows the QR gate described on `CustomerTicketItem`, and is null for a voided ticket (`voidedAt`).
 	 */
 	tickets: Array<CustomerTicketItem> | null;
 };
@@ -2043,6 +2334,18 @@ export type CustomerOrderCreateRequest = {
 	 * Absolute URL of the landing page the buyer returns to. Validated against the enterprise domain allowlist and the workspace that owns the event; if it fails validation it is ignored and the purchase proceeds as usual.
 	 */
 	returnUrl: string;
+	/**
+	 * Where the buyer came from: the `ftc` and `utm_*` query parameters they landed with. A valid signed `ftc` credits the sale to its campaign; otherwise `utm_source`, `utm_medium` and `utm_campaign` are stored as an unverified traffic source (`utm_content` and `utm_term` are accepted but not stored). The site must discard a stored `ftc` 7 days after the click: the token itself does not expire. Analytics only: an invalid value is ignored and never rejects the order.
+	 */
+	attribution?: {
+		ftc?: string;
+		utm_source?: string;
+		utm_medium?: string;
+		utm_campaign?: string;
+		utm_content?: string;
+		utm_term?: string;
+		[key: string]: unknown | string | undefined;
+	};
 };
 
 export type ContentVideo = {
@@ -2738,8 +3041,8 @@ export type WaitlistEntryResult = {
 export type WaitlistEntry = {
 	id: string;
 	city: string;
-	name: string;
-	contact: string;
+	name: string | null;
+	contact: string | null;
 	customerId: string | null;
 	source: string | null;
 	createdAt: string;
@@ -2758,13 +3061,130 @@ export type CourtesyRequestResult = {
 	createdAt: string;
 };
 
+export type RaffleOption = {
+	/**
+	 * Stable option id ([a-z0-9_]{1,40}), unique within the field. It is the value sent in `answers`.
+	 */
+	id: string;
+	/**
+	 * Text shown to the person.
+	 */
+	label: string;
+};
+
+export type RaffleField = {
+	/**
+	 * Stable field id ([a-z0-9_]{1,40}). Use it as the input `name`/`id` and as the key in `answers`.
+	 */
+	id: string;
+	label: string;
+	/**
+	 * `select` (dropdown) and `radio` (single choice) answer with one option id; `checkboxes` (multiple choice) with an array of option ids; `date` with `YYYY-MM-DD`.
+	 */
+	type:
+		| "text"
+		| "textarea"
+		| "number"
+		| "tel"
+		| "select"
+		| "radio"
+		| "checkboxes"
+		| "date";
+	required: boolean;
+	/**
+	 * Value for the input's `autocomplete` attribute.
+	 */
+	autocomplete: "given-name" | "family-name" | "tel" | "address-level2" | "off";
+	help?: string;
+	/**
+	 * Only for `number`.
+	 */
+	min?: number;
+	/**
+	 * Only for `number`.
+	 */
+	max?: number;
+	/**
+	 * Max characters. Defaults: text 200, textarea 2000, tel 30 (only for `text`, `textarea` and `tel`).
+	 */
+	maxLength?: number;
+	/**
+	 * Only for `select`, `radio` and `checkboxes` (always present there, 2–50 options, in display order).
+	 */
+	options?: Array<RaffleOption>;
+};
+
+export type RaffleConsent = {
+	/**
+	 * Stable consent id: the key in `consents`.
+	 */
+	id: string;
+	label: string;
+	required: boolean;
+};
+
+export type Raffle = {
+	/**
+	 * `raffle` picks a random winner among the entries; `form` only collects responses (no winner).
+	 */
+	kind: "raffle" | "form";
+	slug: string;
+	title: string;
+	description: string;
+	legalNote: string | null;
+	closesAt: string | null;
+	/**
+	 * `closed` when the organizer closed it, `closesAt` has passed or a winner was drawn.
+	 */
+	status: "open" | "closed";
+	/**
+	 * Questions in form order. The email is NOT a field: it is always asked (autocomplete=email).
+	 */
+	fields: Array<RaffleField>;
+	consents: Array<RaffleConsent>;
+};
+
+export type RaffleEntryCreate = {
+	/**
+	 * Trimmed and lowercased. One entry per email.
+	 */
+	email: string;
+	/**
+	 * { [fieldId]: string | number | string[] }. `select`/`radio`: the option id; `checkboxes`: array of option ids (no duplicates; a required one needs at least one); `date`: `YYYY-MM-DD`. Unknown keys and unknown option ids are rejected (422).
+	 */
+	answers: {
+		[key: string]: string | number | Array<string>;
+	};
+	/**
+	 * { [consentId]: boolean }. Every required consent must be true. Unknown keys are rejected.
+	 */
+	consents: {
+		[key: string]: boolean;
+	};
+};
+
+export type RaffleEntryResult = {
+	entryId: string;
+	createdAt: string;
+};
+
 export type LiveAttendance = {
 	eventDateId: string;
 	eventId: string;
 	eventName: string;
 	city: string | null;
 	imageUrl: string | null;
+	/**
+	 * Tickets ISSUED for the event date: paid tickets plus courtesies, sum of `quantity` of CONFIRMED sales, excluding individually refunded items. Kept under this name for compatibility; same value as `issued`. Until contract 1.73.0 it counted ticket rows (QR) including refunded items.
+	 */
 	sold: number;
+	/**
+	 * Same value as `sold`, under its accurate name: tickets issued (paid + courtesies), excluding refunded items. Prefer this field.
+	 */
+	issued: number;
+	/**
+	 * Of the issued tickets, those already checked in at the door (sum of `quantity`, courtesies included, refunded items excluded).
+	 */
 	validated: number;
 	validatedPct: number;
 };
@@ -3491,6 +3911,7 @@ export type Site = {
 			comunidad: boolean;
 			encuentros: boolean;
 			formularios: boolean;
+			compraEnSitio: boolean;
 		};
 		hero: {
 			eyebrow?: string;
@@ -3517,6 +3938,117 @@ export type Site = {
 			instagram: string | null;
 			tiktok: string | null;
 			youtube: string | null;
+		};
+	};
+};
+
+export type SiteWriteResult = {
+	/**
+	 * Bare host of the site, e.g. `example.com`.
+	 */
+	domain: string;
+	/**
+	 * Site status. A PAUSED site can still be edited (as in the dashboard) but `GET /site` answers 404 until it is active again.
+	 */
+	status: "ACTIVE" | "PAUSED";
+	/**
+	 * SiteConfig v1. Always complete: missing fields come with their defaults.
+	 */
+	config: {
+		version: 1;
+		modules: {
+			shows: boolean;
+			membresias: boolean;
+			enVivo: boolean;
+			media: boolean;
+			listaDeEspera: boolean;
+			newsletter: boolean;
+			tienda: boolean;
+			comunidad: boolean;
+			encuentros: boolean;
+			formularios: boolean;
+			compraEnSitio: boolean;
+		};
+		hero: {
+			eyebrow?: string;
+			title?: string;
+			subtitle?: string;
+			ctaLabel?: string;
+			ctaHref?: string;
+		};
+		seo: {
+			title?: string;
+			description?: string;
+			ogImageUrl?: string;
+		};
+		faq: Array<{
+			q: string;
+			a: string;
+		}>;
+	};
+	identity: {
+		name: string;
+		bio: string | null;
+		logoUrl: string | null;
+		socials: {
+			instagram: string | null;
+			tiktok: string | null;
+			youtube: string | null;
+		};
+	};
+};
+
+export type SiteUpdate = {
+	/**
+	 * SiteConfig v1, FULL replacement (same schema `GET /site` returns): fields left out take their defaults, they do not keep the stored value. Read `GET /site` first and send the whole object back.
+	 */
+	config?: {
+		version: 1;
+		modules: {
+			shows: boolean;
+			membresias: boolean;
+			enVivo: boolean;
+			media: boolean;
+			listaDeEspera: boolean;
+			newsletter: boolean;
+			tienda: boolean;
+			comunidad: boolean;
+			encuentros: boolean;
+			formularios: boolean;
+			compraEnSitio: boolean;
+		};
+		hero: {
+			eyebrow?: string;
+			title?: string;
+			subtitle?: string;
+			ctaLabel?: string;
+			ctaHref?: string;
+		};
+		seo: {
+			title?: string;
+			description?: string;
+			ogImageUrl?: string;
+		};
+		faq: Array<{
+			q: string;
+			a: string;
+		}>;
+	};
+	/**
+	 * Partial: absent fields are not touched. Bio and socials are the same workspace columns the profile (`PATCH /organization/profile`) and `PUT /website` edit.
+	 */
+	identity?: {
+		/**
+		 * Workspace bio. null or "" clears it.
+		 */
+		bio?: string | null;
+		/**
+		 * https URLs. null or "" clears one; absent keeps it.
+		 */
+		socials?: {
+			instagram?: string | null;
+			tiktok?: string | null;
+			youtube?: string | null;
 		};
 	};
 };
@@ -4041,211 +4573,6 @@ export type CustomerLiveChatMessageCreated = {
 	message: CustomerLiveChatMessage;
 };
 
-export type RaffleOption = {
-	/**
-	 * Stable option id ([a-z0-9_]{1,40}), unique within the field. It is the value sent in `answers`.
-	 */
-	id: string;
-	/**
-	 * Text shown to the person.
-	 */
-	label: string;
-};
-
-export type RaffleField = {
-	/**
-	 * Stable field id ([a-z0-9_]{1,40}). Use it as the input `name`/`id` and as the key in `answers`.
-	 */
-	id: string;
-	label: string;
-	/**
-	 * `select` (dropdown) and `radio` (single choice) answer with one option id; `checkboxes` (multiple choice) with an array of option ids; `date` with `YYYY-MM-DD`.
-	 */
-	type:
-		| "text"
-		| "textarea"
-		| "number"
-		| "tel"
-		| "select"
-		| "radio"
-		| "checkboxes"
-		| "date";
-	required: boolean;
-	/**
-	 * Value for the input's `autocomplete` attribute.
-	 */
-	autocomplete: "given-name" | "family-name" | "tel" | "address-level2" | "off";
-	help?: string;
-	/**
-	 * Only for `number`.
-	 */
-	min?: number;
-	/**
-	 * Only for `number`.
-	 */
-	max?: number;
-	/**
-	 * Max characters. Defaults: text 200, textarea 2000, tel 30 (only for `text`, `textarea` and `tel`).
-	 */
-	maxLength?: number;
-	/**
-	 * Only for `select`, `radio` and `checkboxes` (always present there, 2–50 options, in display order).
-	 */
-	options?: Array<RaffleOption>;
-};
-
-export type RaffleConsent = {
-	/**
-	 * Stable consent id: the key in `consents`.
-	 */
-	id: string;
-	label: string;
-	required: boolean;
-};
-
-export type Raffle = {
-	/**
-	 * `raffle` picks a random winner among the entries; `form` only collects responses (no winner).
-	 */
-	kind: "raffle" | "form";
-	slug: string;
-	title: string;
-	description: string;
-	legalNote: string | null;
-	closesAt: string | null;
-	/**
-	 * `closed` when the organizer closed it, `closesAt` has passed or a winner was drawn.
-	 */
-	status: "open" | "closed";
-	/**
-	 * Questions in form order. The email is NOT a field: it is always asked (autocomplete=email).
-	 */
-	fields: Array<RaffleField>;
-	consents: Array<RaffleConsent>;
-};
-
-export type RaffleEntryCreate = {
-	/**
-	 * Trimmed and lowercased. One entry per email.
-	 */
-	email: string;
-	/**
-	 * { [fieldId]: string | number | string[] }. `select`/`radio`: the option id; `checkboxes`: array of option ids (no duplicates; a required one needs at least one); `date`: `YYYY-MM-DD`. Unknown keys and unknown option ids are rejected (422).
-	 */
-	answers: {
-		[key: string]: string | number | Array<string>;
-	};
-	/**
-	 * { [consentId]: boolean }. Every required consent must be true. Unknown keys are rejected.
-	 */
-	consents: {
-		[key: string]: boolean;
-	};
-};
-
-export type RaffleEntryResult = {
-	entryId: string;
-	createdAt: string;
-};
-
-export type GetEventsIdDatesData = {
-	body?: never;
-	headers?: {
-		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
-		 */
-		"X-Workspace-Id"?: string;
-	};
-	path: {
-		id: string;
-	};
-	query?: never;
-	url: "/events/{id}/dates";
-};
-
-export type GetEventsIdDatesErrors = {
-	/**
-	 * Missing or invalid credential.
-	 */
-	401: _Error;
-	/**
-	 * Insufficient role or resource not accessible.
-	 */
-	403: _Error;
-	/**
-	 * Resource does not exist or is out of scope.
-	 */
-	404: _Error;
-	/**
-	 * Request body/parameter validation failed.
-	 */
-	422: _Error;
-};
-
-export type GetEventsIdDatesError =
-	GetEventsIdDatesErrors[keyof GetEventsIdDatesErrors];
-
-export type GetEventsIdDatesResponses = {
-	/**
-	 * OK
-	 */
-	200: {
-		data: Array<EventDate>;
-	};
-};
-
-export type GetEventsIdDatesResponse =
-	GetEventsIdDatesResponses[keyof GetEventsIdDatesResponses];
-
-export type PostEventsIdDatesData = {
-	body: EventDateCreate;
-	headers?: {
-		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
-		 */
-		"X-Workspace-Id"?: string;
-	};
-	path: {
-		id: string;
-	};
-	query?: never;
-	url: "/events/{id}/dates";
-};
-
-export type PostEventsIdDatesErrors = {
-	/**
-	 * Missing or invalid credential.
-	 */
-	401: _Error;
-	/**
-	 * Insufficient role or resource not accessible.
-	 */
-	403: _Error;
-	/**
-	 * Resource does not exist or is out of scope.
-	 */
-	404: _Error;
-	/**
-	 * Request body/parameter validation failed.
-	 */
-	422: _Error;
-};
-
-export type PostEventsIdDatesError =
-	PostEventsIdDatesErrors[keyof PostEventsIdDatesErrors];
-
-export type PostEventsIdDatesResponses = {
-	/**
-	 * OK
-	 */
-	201: {
-		data: EventDate;
-	};
-};
-
-export type PostEventsIdDatesResponse =
-	PostEventsIdDatesResponses[keyof PostEventsIdDatesResponses];
-
 export type PostAuthDeviceCodeData = {
 	body?: never;
 	path?: never;
@@ -4339,7 +4666,7 @@ export type PostWorkspacesData = {
 	body: WorkspaceCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4390,7 +4717,7 @@ export type GetMeData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4435,7 +4762,7 @@ export type GetEventsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4503,7 +4830,7 @@ export type PostEventsData = {
 	body: EventCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4552,7 +4879,7 @@ export type DeleteEventsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4605,7 +4932,7 @@ export type GetEventsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4653,7 +4980,7 @@ export type PatchEventsIdData = {
 	body: EventUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4705,7 +5032,7 @@ export type PostEventsIdPublishData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4762,7 +5089,7 @@ export type PostEventsIdCancelData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4807,11 +5134,109 @@ export type PostEventsIdCancelResponses = {
 export type PostEventsIdCancelResponse =
 	PostEventsIdCancelResponses[keyof PostEventsIdCancelResponses];
 
+export type GetEventsIdDatesData = {
+	body?: never;
+	headers?: {
+		/**
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
+		 */
+		"X-Workspace-Id"?: string;
+	};
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/events/{id}/dates";
+};
+
+export type GetEventsIdDatesErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetEventsIdDatesError =
+	GetEventsIdDatesErrors[keyof GetEventsIdDatesErrors];
+
+export type GetEventsIdDatesResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: Array<EventDate>;
+	};
+};
+
+export type GetEventsIdDatesResponse =
+	GetEventsIdDatesResponses[keyof GetEventsIdDatesResponses];
+
+export type PostEventsIdDatesData = {
+	body: EventDateCreate;
+	headers?: {
+		/**
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
+		 */
+		"X-Workspace-Id"?: string;
+	};
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/events/{id}/dates";
+};
+
+export type PostEventsIdDatesErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type PostEventsIdDatesError =
+	PostEventsIdDatesErrors[keyof PostEventsIdDatesErrors];
+
+export type PostEventsIdDatesResponses = {
+	/**
+	 * OK
+	 */
+	201: {
+		data: EventDate;
+	};
+};
+
+export type PostEventsIdDatesResponse =
+	PostEventsIdDatesResponses[keyof PostEventsIdDatesResponses];
+
 export type DeleteEventsIdDatesDateIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4865,7 +5290,7 @@ export type PatchEventsIdDatesDateIdData = {
 	body: EventDateUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4915,7 +5340,7 @@ export type PutEventsIdArtistsData = {
 	body: EventArtistsReplace;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -4969,7 +5394,7 @@ export type DeleteEventsIdArtistsOrganizationIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5019,7 +5444,7 @@ export type GetEventsIdArtistInvitationsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5068,7 +5493,7 @@ export type DeleteEventsIdArtistInvitationsInvitationIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5122,7 +5547,7 @@ export type PostEventsIdArtistInvitationsInvitationIdResendData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5184,7 +5609,7 @@ export type GetArtistsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5240,7 +5665,7 @@ export type GetEventsIdViewersData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5289,7 +5714,7 @@ export type PostEventsIdViewersData = {
 	body: EventViewerInvite;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5352,7 +5777,7 @@ export type DeleteEventsIdViewersViewerIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5402,7 +5827,7 @@ export type GetEventsIdValidatorsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5451,7 +5876,7 @@ export type PostEventsIdValidatorsData = {
 	body: EventValidatorCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5508,7 +5933,7 @@ export type GetTicketTypesData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5566,7 +5991,7 @@ export type PostTicketTypesData = {
 	body: TicketTypeCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5617,7 +6042,7 @@ export type DeleteTicketTypesIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5670,7 +6095,7 @@ export type GetTicketTypesIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5719,7 +6144,7 @@ export type PatchTicketTypesIdData = {
 	body: TicketTypeUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5772,7 +6197,7 @@ export type GetSalesData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5799,7 +6224,7 @@ export type GetSalesData = {
 		 */
 		reference?: string;
 		/**
-		 * buyer name or email (partial match)
+		 * buyer email (partial match); also matches the buyer name when the caller can see it (see `buyerName`)
 		 */
 		buyer?: string;
 		/**
@@ -5861,7 +6286,7 @@ export type PostSalesData = {
 	body: SaleCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -5918,7 +6343,7 @@ export type GetSalesIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -5965,7 +6390,7 @@ export type PostSalesIdCancelData = {
 	body: SaleCancelRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6018,7 +6443,7 @@ export type PostSalesIdRefundData = {
 	body: SaleRefundRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6079,7 +6504,7 @@ export type PostSalesIdItemsItemIdTransferData = {
 	body: SaleItemTransferRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6133,7 +6558,7 @@ export type PatchSalesIdRecipientData = {
 	body: CourtesyRecipientUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6182,7 +6607,7 @@ export type GetEventDatesIdCourtesySeatsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6235,7 +6660,7 @@ export type GetMembershipPlansData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6289,7 +6714,7 @@ export type PostMembershipPlansData = {
 	body: MembershipPlanCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6336,7 +6761,7 @@ export type DeleteMembershipPlansIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6389,7 +6814,7 @@ export type GetMembershipPlansIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6438,7 +6863,7 @@ export type PatchMembershipPlansIdData = {
 	body: MembershipPlanUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6487,7 +6912,7 @@ export type GetVenuesData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6539,7 +6964,7 @@ export type PostVenuesData = {
 	body: VenueCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6590,7 +7015,7 @@ export type DeleteVenuesIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6639,7 +7064,7 @@ export type GetVenuesIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6687,7 +7112,7 @@ export type PatchVenuesIdData = {
 	body: VenueUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6735,7 +7160,7 @@ export type GetStaffData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6791,7 +7216,7 @@ export type PostStaffData = {
 	body: StaffCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6844,7 +7269,7 @@ export type DeleteStaffIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6896,7 +7321,7 @@ export type GetStaffIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6943,7 +7368,7 @@ export type PatchStaffIdRoleData = {
 	body: RoleUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -6996,7 +7421,7 @@ export type PostStaffIdResendInviteData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7057,7 +7482,7 @@ export type PutStaffIdAccessData = {
 	body: StaffAccessUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7110,7 +7535,7 @@ export type GetReportsSummaryData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7162,7 +7587,7 @@ export type GetReportsInventoryData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7177,11 +7602,11 @@ export type GetReportsInventoryData = {
 		 */
 		eventDateId?: string;
 		/**
-		 * Event date start ≥ (ISO 8601)
+		 * Event date start ≥ (ISO 8601; no offset = Bogotá time; invalid → 422)
 		 */
 		from?: string;
 		/**
-		 * Event date start ≤ (ISO 8601)
+		 * Event date start ≤ (ISO 8601; no offset = Bogotá time; a bare date includes the whole day; invalid → 422)
 		 */
 		to?: string;
 		/**
@@ -7235,7 +7660,7 @@ export type GetReportsReconciliationData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7320,7 +7745,7 @@ export type GetReportsExportsReconciliationData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7397,7 +7822,7 @@ export type GetReportsExportsAttendeesData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7466,7 +7891,7 @@ export type GetReportsExportsBuyersData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7535,7 +7960,7 @@ export type GetReportsExportsSubscribersData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7582,18 +8007,18 @@ export type GetReportsByEventData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
 	path?: never;
 	query?: {
 		/**
-		 * ISO 8601, filters Sale.created_at (gte)
+		 * RFC 3339 date-time in UTC with `Z` (e.g. `2026-08-01T00:00:00Z`); date-only values and offsets are rejected with 400. filters Sale.created_at (gte)
 		 */
 		from?: string;
 		/**
-		 * ISO 8601, filters Sale.created_at (lte)
+		 * RFC 3339 date-time in UTC with `Z` (e.g. `2026-08-01T00:00:00Z`); date-only values and offsets are rejected with 400. filters Sale.created_at (lte)
 		 */
 		to?: string;
 		/**
@@ -7646,7 +8071,7 @@ export type GetReportsTimeseriesData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7657,11 +8082,11 @@ export type GetReportsTimeseriesData = {
 		 */
 		interval: "day" | "week" | "month";
 		/**
-		 * ISO 8601, filters Sale.created_at (gte)
+		 * RFC 3339 date-time in UTC with `Z` (e.g. `2026-08-01T00:00:00Z`); date-only values and offsets are rejected with 400. filters Sale.created_at (gte)
 		 */
 		from?: string;
 		/**
-		 * ISO 8601, filters Sale.created_at (lte)
+		 * RFC 3339 date-time in UTC with `Z` (e.g. `2026-08-01T00:00:00Z`); date-only values and offsets are rejected with 400. filters Sale.created_at (lte)
 		 */
 		to?: string;
 		/**
@@ -7714,7 +8139,7 @@ export type GetReportsFinancialsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7775,7 +8200,7 @@ export type GetSettlementsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7848,7 +8273,7 @@ export type GetSettlementsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7897,7 +8322,7 @@ export type GetSettlementsIdDocumentData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7938,7 +8363,7 @@ export type GetSettlementsIdProofsFileNameData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -7980,7 +8405,7 @@ export type GetDiscountsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8041,7 +8466,7 @@ export type PostDiscountsData = {
 	body: DiscountCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8091,7 +8516,7 @@ export type DeleteDiscountsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8140,7 +8565,7 @@ export type PatchDiscountsIdData = {
 	body: DiscountUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8189,7 +8614,7 @@ export type GetWebhooksData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8242,7 +8667,7 @@ export type PostWebhooksData = {
 	body: WebhookCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8288,7 +8713,7 @@ export type DeleteWebhooksIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8337,7 +8762,7 @@ export type PatchWebhooksIdData = {
 	body: WebhookUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8386,7 +8811,7 @@ export type GetMembershipPlansIdSubscribersData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8446,7 +8871,7 @@ export type PostSubscriptionsIdCancelData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8499,7 +8924,7 @@ export type GetSalesIdTicketsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8548,7 +8973,7 @@ export type GetSalesIdAttemptsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8597,7 +9022,7 @@ export type PatchTicketsTicketCodeData = {
 	body: TicketReassign;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8654,7 +9079,7 @@ export type PostTicketsTicketCodeResendData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8711,7 +9136,7 @@ export type DeleteTicketsTicketCodeCheckinData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8764,7 +9189,7 @@ export type PostTicketsTicketCodeCheckinData = {
 	body?: CheckinRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8817,7 +9242,7 @@ export type GetTicketsTicketCodeAccessData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8866,7 +9291,7 @@ export type GetApiKeysData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8918,7 +9343,7 @@ export type PostApiKeysData = {
 	body: ApiKeyCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -8964,7 +9389,7 @@ export type DeleteApiKeysIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9103,7 +9528,7 @@ export type GetCustomerMeData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9149,7 +9574,7 @@ export type GetCustomerTicketsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9203,7 +9628,7 @@ export type GetCustomerTicketsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9252,7 +9677,7 @@ export type PostCustomerTicketsIdCancelData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9305,7 +9730,7 @@ export type PostCustomerLogoutData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9352,7 +9777,7 @@ export type PostApiCustomerAuthEnterpriseExchangeData = {
 	body: EnterpriseExchangeRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9394,7 +9819,7 @@ export type GetCustomerMembershipData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9410,11 +9835,11 @@ export type GetCustomerMembershipData = {
 
 export type GetCustomerMembershipErrors = {
 	/**
-	 * Missing or invalid credential.
+	 * `UNAUTHORIZED`: missing or invalid `X-Customer-Session`, or an invalid API key (a key that is sent is always validated).
 	 */
 	401: _Error;
 	/**
-	 * Insufficient role or resource not accessible.
+	 * `FORBIDDEN`: the API key sent is not an enterprise service key.
 	 */
 	403: _Error;
 	/**
@@ -9422,7 +9847,7 @@ export type GetCustomerMembershipErrors = {
 	 */
 	404: _Error;
 	/**
-	 * Operation error.
+	 * `UNPROCESSABLE_ENTITY`: without a key, the `workspaceId` query parameter is missing.
 	 */
 	422: _Error;
 };
@@ -9446,7 +9871,7 @@ export type PostCustomerSubscriptionsData = {
 	body: CustomerSubscribeRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9476,6 +9901,10 @@ export type PostCustomerSubscriptionsErrors = {
 	 * Request body/parameter validation failed.
 	 */
 	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
 };
 
 export type PostCustomerSubscriptionsError =
@@ -9497,7 +9926,7 @@ export type PostCustomerSubscriptionsCancelData = {
 	body: CustomerSubscriptionCancelRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9548,7 +9977,7 @@ export type GetCustomerProfileData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9595,7 +10024,7 @@ export type PatchCustomerProfileData = {
 	body: CustomerProfileUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9642,7 +10071,7 @@ export type GetCustomerAddressesData = {
 	body?: never;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -9693,7 +10122,7 @@ export type PostCustomerAddressesData = {
 	body: CustomerAddressCreate;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -9752,7 +10181,7 @@ export type DeleteCustomerAddressesIdData = {
 	body?: never;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -9803,7 +10232,7 @@ export type PatchCustomerAddressesIdData = {
 	body: CustomerAddressUpdate;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -9860,7 +10289,7 @@ export type GetCustomerMerchOrdersData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -9917,7 +10346,7 @@ export type DeleteCustomerNewsletterData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9933,19 +10362,19 @@ export type DeleteCustomerNewsletterData = {
 
 export type DeleteCustomerNewsletterErrors = {
 	/**
-	 * Missing or invalid credential.
+	 * `UNAUTHORIZED`: missing or invalid `X-Customer-Session`, or an invalid API key (a key that is sent is always validated).
 	 */
 	401: _Error;
 	/**
-	 * Insufficient role or resource not accessible.
+	 * `FORBIDDEN`: the API key sent is not an enterprise service key.
 	 */
 	403: _Error;
 	/**
-	 * Operation error.
+	 * `NOT_FOUND`: without a key, `workspaceId` names no existing workspace.
 	 */
 	404: _Error;
 	/**
-	 * Operation error.
+	 * `UNPROCESSABLE_ENTITY`: without a key, the `workspaceId` query parameter is missing.
 	 */
 	422: _Error;
 };
@@ -9969,7 +10398,7 @@ export type GetCustomerNewsletterData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -9985,19 +10414,19 @@ export type GetCustomerNewsletterData = {
 
 export type GetCustomerNewsletterErrors = {
 	/**
-	 * Missing or invalid credential.
+	 * `UNAUTHORIZED`: missing or invalid `X-Customer-Session`, or an invalid API key (a key that is sent is always validated).
 	 */
 	401: _Error;
 	/**
-	 * Insufficient role or resource not accessible.
+	 * `FORBIDDEN`: the API key sent is not an enterprise service key.
 	 */
 	403: _Error;
 	/**
-	 * Operation error.
+	 * `NOT_FOUND`: without a key, `workspaceId` names no existing workspace.
 	 */
 	404: _Error;
 	/**
-	 * Operation error.
+	 * `UNPROCESSABLE_ENTITY`: without a key, the `workspaceId` query parameter is missing.
 	 */
 	422: _Error;
 };
@@ -10021,7 +10450,7 @@ export type PostCustomerNewsletterData = {
 	body: CustomerNewsletterSubscribe;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10032,11 +10461,11 @@ export type PostCustomerNewsletterData = {
 
 export type PostCustomerNewsletterErrors = {
 	/**
-	 * Missing or invalid credential.
+	 * `UNAUTHORIZED`: missing or invalid `X-Customer-Session`, or an invalid API key (a key that is sent is always validated).
 	 */
 	401: _Error;
 	/**
-	 * Operation error.
+	 * `FORBIDDEN`: no API key, a key that is not an enterprise service key, or the key's workspace is not on the Legend plan.
 	 */
 	403: _Error;
 	/**
@@ -10044,7 +10473,7 @@ export type PostCustomerNewsletterErrors = {
 	 */
 	404: _Error;
 	/**
-	 * Operation error.
+	 * `UNPROCESSABLE_ENTITY`: the body is not valid JSON, or `consent: true` / `consentTextVersion` is missing or invalid (`error.details` lists the failing paths).
 	 */
 	422: _Error;
 };
@@ -10068,7 +10497,7 @@ export type GetCustomerOrdersData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10120,7 +10549,7 @@ export type PostCustomerOrdersData = {
 	body: CustomerOrderCreateRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -10183,7 +10612,7 @@ export type PostCustomerOrdersIdPaymentData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -10244,7 +10673,7 @@ export type PostCustomerOrdersIdPaymentCardData = {
 	body: CustomerOrderMercadoPagoChargeRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -10305,7 +10734,7 @@ export type PostCustomerOrdersIdPaymentPseData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -10366,7 +10795,7 @@ export type PostCustomerOrdersIdReleaseData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10427,7 +10856,7 @@ export type GetCustomerOrdersIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10480,7 +10909,7 @@ export type PostCustomerPurchaseSessionsData = {
 	body: PurchaseSessionCreateRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10541,7 +10970,7 @@ export type GetCustomerPurchaseSessionsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10590,7 +11019,7 @@ export type PostCustomerPurchaseSessionsIdReleaseData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10643,7 +11072,7 @@ export type GetContentVideosData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10697,7 +11126,7 @@ export type GetContentPostsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10751,7 +11180,7 @@ export type PostContentPostsData = {
 	body: ContentPostCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10806,7 +11235,7 @@ export type GetContentLivesData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10860,7 +11289,7 @@ export type PostContentLivesData = {
 	body: ContentLiveCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10919,7 +11348,7 @@ export type DeleteContentLivesIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -10968,7 +11397,7 @@ export type GetContentLivesIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11017,7 +11446,7 @@ export type PatchContentLivesIdData = {
 	body: ContentLiveUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11074,7 +11503,7 @@ export type PostContentPlaybackTokenData = {
 	body: ContentPlaybackTokenRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11129,7 +11558,7 @@ export type GetWaitlistData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11186,7 +11615,7 @@ export type PostWaitlistData = {
 	body: WaitlistEntryCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -11250,7 +11679,7 @@ export type PostCourtesyRequestsData = {
 	body: CourtesyRequestCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11305,11 +11734,133 @@ export type PostCourtesyRequestsResponses = {
 export type PostCourtesyRequestsResponse =
 	PostCourtesyRequestsResponses[keyof PostCourtesyRequestsResponses];
 
+export type GetRafflesSlugData = {
+	body?: never;
+	headers?: {
+		/**
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
+		 */
+		"X-Workspace-Id"?: string;
+	};
+	path: {
+		slug: string;
+	};
+	query?: never;
+	url: "/raffles/{slug}";
+};
+
+export type GetRafflesSlugErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * `FORBIDDEN`: the API key is not an enterprise service key, or the organization is not on the Legend plan.
+	 */
+	403: _Error;
+	/**
+	 * `NOT_FOUND`: no raffle with that slug in the key's organization (unknown, malformed, deleted or owned by another organization).
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * `RAFFLE_DEFINITION_INVALID`: the stored form definition no longer validates (the form is never served empty). `INTERNAL_ERROR`: unexpected server error.
+	 */
+	500: _Error;
+};
+
+export type GetRafflesSlugError =
+	GetRafflesSlugErrors[keyof GetRafflesSlugErrors];
+
+export type GetRafflesSlugResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: Raffle;
+	};
+};
+
+export type GetRafflesSlugResponse =
+	GetRafflesSlugResponses[keyof GetRafflesSlugResponses];
+
+export type PostRafflesSlugEntriesData = {
+	body: RaffleEntryCreate;
+	headers?: {
+		/**
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
+		 */
+		"X-Workspace-Id"?: string;
+	};
+	path: {
+		slug: string;
+	};
+	query?: never;
+	url: "/raffles/{slug}/entries";
+};
+
+export type PostRafflesSlugEntriesErrors = {
+	/**
+	 * `BAD_REQUEST`: the body is not valid JSON.
+	 */
+	400: _Error;
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * `FORBIDDEN`: the API key is not an enterprise service key, or the organization is not on the Legend plan.
+	 */
+	403: _Error;
+	/**
+	 * `NOT_FOUND`: no raffle with that slug in the key's organization (unknown, malformed, deleted or owned by another organization).
+	 */
+	404: _Error;
+	/**
+	 * `RAFFLE_CLOSED`: sign-ups are closed (closed by the organizer, `closesAt` passed or winner drawn). `ALREADY_ENTERED`: that email (canonical form) already entered this raffle.
+	 */
+	409: _Error;
+	/**
+	 * `PAYLOAD_TOO_LARGE`: the body exceeds 64 KB.
+	 */
+	413: _Error;
+	/**
+	 * `VALIDATION`: the entry does not match the raffle definition. `error.fields` maps each offending field id, `"email"` or consent id to its message.
+	 */
+	422: _Error;
+	/**
+	 * `RATE_LIMITED`: more than 10 attempts per minute with the same email. Wait `Retry-After` seconds.
+	 */
+	429: _Error;
+	/**
+	 * `RAFFLE_DEFINITION_INVALID`: the stored form definition no longer validates; nothing was stored. `INTERNAL_ERROR`: the entry could not be stored.
+	 */
+	500: _Error;
+};
+
+export type PostRafflesSlugEntriesError =
+	PostRafflesSlugEntriesErrors[keyof PostRafflesSlugEntriesErrors];
+
+export type PostRafflesSlugEntriesResponses = {
+	/**
+	 * OK
+	 */
+	201: {
+		data: RaffleEntryResult;
+	};
+};
+
+export type PostRafflesSlugEntriesResponse =
+	PostRafflesSlugEntriesResponses[keyof PostRafflesSlugEntriesResponses];
+
 export type DeleteEventsIdScheduleData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11358,7 +11909,7 @@ export type PostEventsIdScheduleData = {
 	body: EventSchedule;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11415,7 +11966,7 @@ export type GetTicketTypesIdPresaleWindowsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11464,7 +12015,7 @@ export type PostTicketTypesIdPresaleWindowsData = {
 	body: PresaleWindowCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11517,7 +12068,7 @@ export type DeletePresaleWindowsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11566,7 +12117,7 @@ export type PatchPresaleWindowsIdData = {
 	body: PresaleWindowUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11619,7 +12170,7 @@ export type GetReportsLiveAttendanceData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11675,7 +12226,7 @@ export type GetEventDatesIdAccessCloseData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11724,7 +12275,7 @@ export type PostEventDatesIdAccessCloseData = {
 	body: AccessCloseSignRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11777,7 +12328,7 @@ export type GetPaymentIntentsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11849,7 +12400,7 @@ export type PostSalesIdAbandonData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11902,7 +12453,7 @@ export type DeleteContentPostsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -11951,7 +12502,7 @@ export type PatchContentPostsIdData = {
 	body: ContentPostUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12008,7 +12559,7 @@ export type PutContentPostsIdPinData = {
 	body: ContentPostPin;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12057,7 +12608,7 @@ export type DeleteContentCommentsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12106,7 +12657,7 @@ export type GetContentChannelsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12153,7 +12704,7 @@ export type PostContentChannelsData = {
 	body: CommunityChannelCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12208,7 +12759,7 @@ export type PatchContentChannelsIdData = {
 	body: CommunityChannelUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12261,7 +12812,7 @@ export type PutContentChannelsOrderData = {
 	body: CommunityChannelOrder;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12316,7 +12867,7 @@ export type PostContentChannelsIdArchiveData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12369,7 +12920,7 @@ export type GetContentModerationQueueData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12421,7 +12972,7 @@ export type GetContentModerationBansData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12468,7 +13019,7 @@ export type GetContentModerationMemberPostsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12524,7 +13075,7 @@ export type PostContentModerationCommentsIdHideData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12573,7 +13124,7 @@ export type PostContentModerationCommentsIdUnhideData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12622,7 +13173,7 @@ export type PostContentModerationCommentsIdIgnoreReportsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12671,7 +13222,7 @@ export type PostContentModerationMemberPostsIdApproveData = {
 	body: MemberPostApprove;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12728,7 +13279,7 @@ export type PostContentModerationMemberPostsIdRejectData = {
 	body?: MemberPostDecision;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12785,7 +13336,7 @@ export type PostContentModerationMemberPostsIdRemoveData = {
 	body?: MemberPostDecision;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12838,7 +13389,7 @@ export type DeleteContentMembersIdBanData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12887,7 +13438,7 @@ export type PostContentMembersIdBanData = {
 	body: MemberBanCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12936,7 +13487,7 @@ export type GetContentMeetupsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -12983,7 +13534,7 @@ export type PostContentMeetupsData = {
 	body: CommunityMeetupCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13034,7 +13585,7 @@ export type GetContentMeetupsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13083,7 +13634,7 @@ export type PatchContentMeetupsIdData = {
 	body: CommunityMeetupUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13140,7 +13691,7 @@ export type PostContentMeetupsIdPublishData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13193,7 +13744,7 @@ export type PostContentMeetupsIdCancelData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13246,7 +13797,7 @@ export type PatchContentMeetupsIdRsvpsRsvpIdData = {
 	body: CommunityMeetupRsvpReview;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13300,7 +13851,7 @@ export type PutContentMeetupsIdAttendanceData = {
 	body: CommunityMeetupAttendance;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13349,7 +13900,7 @@ export type GetProductsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13395,7 +13946,7 @@ export type PostProductsData = {
 	body: ProductCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13445,7 +13996,7 @@ export type DeleteProductsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13494,7 +14045,7 @@ export type GetProductsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13542,7 +14093,7 @@ export type PatchProductsIdData = {
 	body: ProductUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13599,7 +14150,7 @@ export type PostProductsIdStatusData = {
 	body: ProductStatusUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13648,7 +14199,7 @@ export type DeleteContentVideosIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13697,7 +14248,7 @@ export type PatchContentVideosIdData = {
 	body: ContentVideoUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13750,7 +14301,7 @@ export type PutContentVideosIdPublishedData = {
 	body: ContentVideoPublish;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13803,7 +14354,7 @@ export type PutContentVideosIdSeriesData = {
 	body: ContentVideoSeriesAssign;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13852,7 +14403,7 @@ export type GetContentSeriesData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13906,7 +14457,7 @@ export type PostContentSeriesData = {
 	body: ContentSeriesCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -13961,7 +14512,7 @@ export type DeleteContentSeriesIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14010,7 +14561,7 @@ export type PatchContentSeriesIdData = {
 	body: ContentSeriesUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14063,7 +14614,7 @@ export type PutContentSeriesIdPublishedData = {
 	body: ContentSeriesPublish;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14112,7 +14663,7 @@ export type PostContentLivesIdResetKeyData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14165,7 +14716,7 @@ export type GetContentLivesIdChatData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14214,7 +14765,7 @@ export type GetWebsiteData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14259,7 +14810,7 @@ export type PutWebsiteData = {
 	body: WebsiteUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14308,7 +14859,7 @@ export type PutWebsitePublishedData = {
 	body: WebsitePublished;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14359,7 +14910,7 @@ export type GetSiteData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14374,11 +14925,11 @@ export type GetSiteErrors = {
 	 */
 	401: _Error;
 	/**
-	 * Insufficient role or resource not accessible.
+	 * `EVENT_SCOPE_FORBIDDEN`: the key is restricted to specific events. `FORBIDDEN`: insufficient role. `SECTION_FORBIDDEN` / `ACCESS_EXPIRED`: the key owner's scoped access does not cover this section or has expired.
 	 */
 	403: _Error;
 	/**
-	 * Operation error.
+	 * `NOT_FOUND`: the workspace has no active site.
 	 */
 	404: _Error;
 	/**
@@ -14400,11 +14951,60 @@ export type GetSiteResponses = {
 
 export type GetSiteResponse = GetSiteResponses[keyof GetSiteResponses];
 
+export type PutSiteData = {
+	body: SiteUpdate;
+	headers?: {
+		/**
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
+		 */
+		"X-Workspace-Id"?: string;
+	};
+	path?: never;
+	query?: never;
+	url: "/site";
+};
+
+export type PutSiteErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Operation error.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PutSiteError = PutSiteErrors[keyof PutSiteErrors];
+
+export type PutSiteResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: SiteWriteResult;
+	};
+};
+
+export type PutSiteResponse = PutSiteResponses[keyof PutSiteResponses];
+
 export type PatchOrganizationData = {
 	body: OrganizationUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14455,7 +15055,7 @@ export type PatchOrganizationAnalyticsData = {
 	body: OrganizationAnalyticsUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14510,7 +15110,7 @@ export type GetOrganizationProfileData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14557,7 +15157,7 @@ export type PatchOrganizationProfileData = {
 	body: OrganizationProfileUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14608,7 +15208,7 @@ export type GetTicketTemplatesData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14655,7 +15255,7 @@ export type PostTicketTemplatesData = {
 	body: TicketTemplateCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14706,7 +15306,7 @@ export type DeleteTicketTemplatesIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14755,7 +15355,7 @@ export type PatchTicketTemplatesIdData = {
 	body: TicketTemplateUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14808,7 +15408,7 @@ export type PostTicketTemplatesIdInstantiateData = {
 	body: TicketTemplateInstantiate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14865,7 +15465,7 @@ export type GetMasterQrsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14911,7 +15511,7 @@ export type PostMasterQrsData = {
 	body: MasterQrCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -14961,7 +15561,7 @@ export type DeleteMasterQrsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -15010,7 +15610,7 @@ export type PatchMasterQrsIdData = {
 	body: MasterQrUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -15063,7 +15663,7 @@ export type PutMasterQrsIdActiveData = {
 	body: MasterQrActive;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -15112,7 +15712,7 @@ export type GetMerchCatalogData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -15163,7 +15763,7 @@ export type PostMerchDiscountCodesPreviewData = {
 	body: MerchDiscountPreview;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -15230,7 +15830,7 @@ export type PostMerchOrdersData = {
 	body: MerchOrderCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -15301,7 +15901,7 @@ export type GetMerchProductsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -15348,7 +15948,7 @@ export type PostMerchProductsData = {
 	body: MerchProductCreate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -15403,7 +16003,7 @@ export type PatchMerchProductsIdStatusData = {
 	body: MerchProductStatusUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -15460,7 +16060,7 @@ export type PutMerchProductsIdImagesData = {
 	body: MerchProductImagesUpdate;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -15513,7 +16113,7 @@ export type PostMerchProductsImagesUploadUrlData = {
 	body: MerchImageUploadRequest;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 	};
@@ -15572,7 +16172,7 @@ export type PostMerchOrdersLookupData = {
 	body: MerchOrderLookup;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -15631,7 +16231,7 @@ export type PostMerchOrdersCodePaymentCardData = {
 	body: MerchCardPayment;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -15700,7 +16300,7 @@ export type GetCustomerCommunityFeedData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -15773,7 +16373,7 @@ export type GetCustomerCommunityPostsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -15834,7 +16434,7 @@ export type GetCustomerCommunityPostsIdCommentsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -15905,7 +16505,7 @@ export type PostCustomerCommunityPostsIdCommentsData = {
 	body: CustomerCommunityCommentCreate;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -15980,7 +16580,7 @@ export type GetCustomerCommunityChannelsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16039,7 +16639,7 @@ export type GetCustomerCommunityMeetupsData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16103,7 +16703,7 @@ export type GetCustomerCommunityMeetupsIdData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16164,7 +16764,7 @@ export type GetCustomerCommunityMeData = {
 	body?: never;
 	headers?: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16223,7 +16823,7 @@ export type DeleteCustomerCommunityPostsIdReactionsData = {
 	body?: never;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16284,7 +16884,7 @@ export type PostCustomerCommunityPostsIdReactionsData = {
 	body?: never;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16345,7 +16945,7 @@ export type PostCustomerCommunityPostsIdReportData = {
 	body: CustomerCommunityReportCreate;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16414,7 +17014,7 @@ export type DeleteCustomerCommunityCommentsIdData = {
 	body?: never;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16479,7 +17079,7 @@ export type PostCustomerCommunityCommentsIdReportData = {
 	body: CustomerCommunityReportCreate;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16548,7 +17148,7 @@ export type DeleteCustomerCommunityMeetupsIdRsvpData = {
 	body?: never;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16613,7 +17213,7 @@ export type PostCustomerCommunityMeetupsIdRsvpData = {
 	body?: never;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16682,7 +17282,7 @@ export type GetCustomerLivesIdChatData = {
 	body?: never;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16748,7 +17348,7 @@ export type PostCustomerLivesIdChatTokenData = {
 	body?: never;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16809,7 +17409,7 @@ export type PostCustomerLivesIdChatMessagesData = {
 	body: CustomerLiveChatMessageCreate;
 	headers: {
 		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
 		 */
 		"X-Workspace-Id"?: string;
 		/**
@@ -16877,128 +17477,6 @@ export type PostCustomerLivesIdChatMessagesResponses = {
 
 export type PostCustomerLivesIdChatMessagesResponse =
 	PostCustomerLivesIdChatMessagesResponses[keyof PostCustomerLivesIdChatMessagesResponses];
-
-export type GetRafflesSlugData = {
-	body?: never;
-	headers?: {
-		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
-		 */
-		"X-Workspace-Id"?: string;
-	};
-	path: {
-		slug: string;
-	};
-	query?: never;
-	url: "/raffles/{slug}";
-};
-
-export type GetRafflesSlugErrors = {
-	/**
-	 * Missing or invalid credential.
-	 */
-	401: _Error;
-	/**
-	 * Operation error.
-	 */
-	403: _Error;
-	/**
-	 * Operation error.
-	 */
-	404: _Error;
-	/**
-	 * Request body/parameter validation failed.
-	 */
-	422: _Error;
-	/**
-	 * Operation error.
-	 */
-	500: _Error;
-};
-
-export type GetRafflesSlugError =
-	GetRafflesSlugErrors[keyof GetRafflesSlugErrors];
-
-export type GetRafflesSlugResponses = {
-	/**
-	 * OK
-	 */
-	200: {
-		data: Raffle;
-	};
-};
-
-export type GetRafflesSlugResponse =
-	GetRafflesSlugResponses[keyof GetRafflesSlugResponses];
-
-export type PostRafflesSlugEntriesData = {
-	body: RaffleEntryCreate;
-	headers?: {
-		/**
-		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg).
-		 */
-		"X-Workspace-Id"?: string;
-	};
-	path: {
-		slug: string;
-	};
-	query?: never;
-	url: "/raffles/{slug}/entries";
-};
-
-export type PostRafflesSlugEntriesErrors = {
-	/**
-	 * Bad request: malformed parameters.
-	 */
-	400: _Error;
-	/**
-	 * Missing or invalid credential.
-	 */
-	401: _Error;
-	/**
-	 * Operation error.
-	 */
-	403: _Error;
-	/**
-	 * Operation error.
-	 */
-	404: _Error;
-	/**
-	 * Conflict: the resource does not allow this operation in its current state.
-	 */
-	409: _Error;
-	/**
-	 * Payload too large: the request body exceeds the maximum size.
-	 */
-	413: _Error;
-	/**
-	 * Request body/parameter validation failed.
-	 */
-	422: _Error;
-	/**
-	 * Too many requests: rate limit exceeded.
-	 */
-	429: _Error;
-	/**
-	 * Operation error.
-	 */
-	500: _Error;
-};
-
-export type PostRafflesSlugEntriesError =
-	PostRafflesSlugEntriesErrors[keyof PostRafflesSlugEntriesErrors];
-
-export type PostRafflesSlugEntriesResponses = {
-	/**
-	 * OK
-	 */
-	201: {
-		data: RaffleEntryResult;
-	};
-};
-
-export type PostRafflesSlugEntriesResponse =
-	PostRafflesSlugEntriesResponses[keyof PostRafflesSlugEntriesResponses];
 
 export type ClientOptions = {
 	baseUrl:
