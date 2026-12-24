@@ -176,7 +176,7 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 				.nullish()
 				.describe("Marks the domain as verified. null reverts it."),
 		},
-		write("admin_workspaces_update", { destructive: false }),
+		write("admin_workspaces_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchWorkspacesId({ path: { id }, body, client })),
 	);
@@ -252,7 +252,7 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 				.optional(),
 			banned: z.boolean().optional(),
 		},
-		write("admin_users_update", { destructive: false }),
+		write("admin_users_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchUsersId({ path: { id }, body, client })),
 	);
@@ -336,7 +336,7 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 			customDomain: z.boolean().optional(),
 			analytics: z.boolean().optional(),
 		},
-		write("admin_platform_plans_update", { destructive: false }),
+		write("admin_platform_plans_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchPlatformPlansId({ path: { id }, body, client })),
 	);
@@ -359,7 +359,7 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 				.describe("Plan or workspace id when scope is not global"),
 			enabled: z.boolean(),
 		},
-		write("admin_feature_flags_set", { destructive: false }),
+		write("admin_feature_flags_set", { destructive: true }),
 		async ({ key, ...body }) =>
 			run(putFeatureFlagsKey({ path: { key }, body, client })),
 	);

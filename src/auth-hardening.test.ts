@@ -405,27 +405,6 @@ describe("(b) read scope", () => {
 		expect(open(t.access_token, SECRET, ACCESS_PREFIX)?.s).toBe("read");
 	});
 
-	it("the manual form also derives read from /me", async () => {
-		const handleHttp = await loadHandler();
-		stubMe("read");
-		const { res, out } = stubRes();
-		await handleHttp(
-			req(
-				"POST",
-				"/authorize",
-				new URLSearchParams({
-					client_id: "",
-					redirect_uri: CB,
-					code_challenge: "ch",
-					api_key: "ft_live_ro",
-				}).toString(),
-			),
-			res,
-		);
-		const code = new URL(out.headers.location).searchParams.get("code") ?? "";
-		expect(open(code, SECRET, CODE_PREFIX)?.s).toBe("read");
-	});
-
 	it("discovery advertises b2b and read, not admin", async () => {
 		const handleHttp = await loadHandler();
 		const { res, out } = stubRes();
@@ -473,15 +452,23 @@ describe("(c) raw API key as Bearer", () => {
 	});
 });
 
-describe("(d) admin cookie on the consent page", () => {
-	it("the form no longer asks for it", () => {
+describe("(d) the consent page collects no credentials (OpenAI review 4.2)", () => {
+	it("has no API key, workspace or admin cookie inputs", () => {
 		const html = consentPage(new URLSearchParams({ redirect_uri: CB }));
-		expect(html).not.toContain("admin_session");
-		expect(html).not.toContain("better-auth.session_token");
-		expect(html).toContain('name="read_only"');
+		for (const s of [
+			"api_key",
+			"workspace_id",
+			"admin_session",
+			"better-auth.session_token",
+			'type="password"',
+			"<form",
+			"Advanced options",
+		])
+			expect(html).not.toContain(s);
+		expect(html).toContain("Continue with FreeTicket");
 	});
 
-	it("a posted admin_session is ignored: the code seals no admin layer", async () => {
+	it("a posted API key no longer mints a code", async () => {
 		const handleHttp = await loadHandler();
 		stubMe();
 		const { res, out } = stubRes();
@@ -494,37 +481,12 @@ describe("(d) admin cookie on the consent page", () => {
 					redirect_uri: CB,
 					code_challenge: "ch",
 					api_key: "ft_live_ok",
-					admin_session: "stolen-cookie",
 				}).toString(),
 			),
 			res,
 		);
-		expect(out.status).toBe(302);
-		const code = new URL(out.headers.location).searchParams.get("code") ?? "";
-		const p = open(code, SECRET, CODE_PREFIX);
-		expect(p?.k).toBe("ft_live_ok");
-		expect(p?.a).toBeUndefined();
-	});
-
-	it("an admin cookie alone no longer authorizes anything", async () => {
-		const handleHttp = await loadHandler();
-		stubMe();
-		const { res, out } = stubRes();
-		await handleHttp(
-			req(
-				"POST",
-				"/authorize",
-				new URLSearchParams({
-					client_id: "",
-					redirect_uri: CB,
-					code_challenge: "ch",
-					admin_session: "cookie",
-				}).toString(),
-			),
-			res,
-		);
-		expect(out.status).toBe(200);
-		expect(out.body).toContain("Enter an API key");
+		expect(out.status).toBe(404);
+		expect(out.headers.location).toBeUndefined();
 	});
 });
 

@@ -241,7 +241,7 @@ export function registerB2bWriteTools(
 		},
 		// openWorld: slug, images, `listedOnPortal` and the copy change the
 		// public event page and portal listing anonymous buyers see.
-		write("events_update", { destructive: false, openWorld: true }),
+		write("events_update", { destructive: true, openWorld: true }),
 		async ({ id, ...body }) =>
 			run(patchEventsId({ path: { id }, body, client })),
 	);
@@ -428,7 +428,7 @@ export function registerB2bWriteTools(
 				.nullish()
 				.describe("seats.io category key (numbered events)"),
 		},
-		write("ticket_types_update", { destructive: false }),
+		write("ticket_types_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchTicketTypesId({ path: { id }, body, client })),
 	);
@@ -578,7 +578,7 @@ export function registerB2bWriteTools(
 			longitude: z.number().min(-180).max(180).nullish(),
 			portalVisible: z.boolean().optional(),
 		},
-		write("venues_update", { destructive: false }),
+		write("venues_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchVenuesId({ path: { id }, body, client })),
 	);
@@ -665,7 +665,7 @@ export function registerB2bWriteTools(
 			startsAt: z.string().nullish(),
 			endsAt: z.string().nullish(),
 		},
-		write("discounts_update", { destructive: false }),
+		write("discounts_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchDiscountsId({ path: { id }, body, client })),
 	);
@@ -966,7 +966,7 @@ export function registerB2bWriteTools(
 			presaleCapacity,
 			isActive: z.boolean().optional(),
 		},
-		write("presale_windows_update", { destructive: false, idempotent: true }),
+		write("presale_windows_update", { destructive: true, idempotent: true }),
 		async ({ id, ...body }) =>
 			run(patchPresaleWindowsId({ path: { id }, body, client })),
 	);
@@ -1135,7 +1135,7 @@ export function registerB2bWriteTools(
 				.nullish()
 				.describe("ARTICLE only; null re-derives it from the title"),
 		},
-		write("content_posts_update", { destructive: false, idempotent: true }),
+		write("content_posts_update", { destructive: true, idempotent: true }),
 		async ({ id, ...body }) =>
 			run(patchContentPostsId({ path: { id }, body, client })),
 	);
@@ -1215,7 +1215,7 @@ export function registerB2bWriteTools(
 			whoCanPost: whoCanPost.optional(),
 			requiresApproval: z.boolean().optional(),
 		},
-		write("content_channels_update", { destructive: false, idempotent: true }),
+		write("content_channels_update", { destructive: true, idempotent: true }),
 		async ({ id, ...body }) =>
 			run(patchContentChannelsId({ path: { id }, body, client })),
 	);
@@ -1450,7 +1450,7 @@ export function registerB2bWriteTools(
 			startsAt: wallTime("Start").optional(),
 			...meetupFields,
 		},
-		write("content_meetups_update", { destructive: false, idempotent: true }),
+		write("content_meetups_update", { destructive: true, idempotent: true }),
 		async ({ id, ...body }) =>
 			run(patchContentMeetupsId({ path: { id }, body, client })),
 	);
@@ -1566,7 +1566,7 @@ export function registerB2bWriteTools(
 				.optional()
 				.describe("true = only current members can play it"),
 		},
-		write("content_videos_update", { destructive: false }),
+		write("content_videos_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchContentVideosId({ path: { id }, body, client })),
 	);
@@ -1609,7 +1609,7 @@ export function registerB2bWriteTools(
 				.describe("Series id (`content_series_list`); null leaves it loose"),
 		},
 		write("content_videos_set_series", {
-			destructive: false,
+			destructive: true,
 			idempotent: true,
 		}),
 		async ({ id, seriesId }) =>
@@ -1656,7 +1656,7 @@ export function registerB2bWriteTools(
 				.describe("Absolute URL; null clears it"),
 			memberOnly: z.boolean().optional(),
 		},
-		write("content_series_update", { destructive: false }),
+		write("content_series_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchContentSeriesId({ path: { id }, body, client })),
 	);
@@ -1667,7 +1667,7 @@ export function registerB2bWriteTools(
 			"(PUT /content/series/{id}/published). Requires ADMIN.",
 		{ id: z.string().describe("Series id"), published: z.boolean() },
 		write("content_series_set_published", {
-			destructive: false,
+			destructive: true,
 			idempotent: true,
 		}),
 		async ({ id, published }) =>
@@ -1732,7 +1732,7 @@ export function registerB2bWriteTools(
 				.optional()
 				.describe(`${REPLAY}. Can be changed anytime`),
 		},
-		write("content_lives_update", { destructive: false }),
+		write("content_lives_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchContentLivesId({ path: { id }, body, client })),
 	);
@@ -1837,7 +1837,7 @@ export function registerB2bWriteTools(
 			coverUrl: nullableUrl,
 		},
 		write("organization_update", {
-			destructive: false,
+			destructive: true,
 			// Name, photo and cover show on public pages.
 			openWorld: true,
 		}),
@@ -1857,7 +1857,7 @@ export function registerB2bWriteTools(
 				.describe("G-XXXXXXXXXX; null disconnects it"),
 		},
 		write("organization_analytics_update", {
-			destructive: false,
+			destructive: true,
 			idempotent: true,
 			// The ID loads Google's GA4 tag on public checkouts: a third party.
 			openWorld: true,
@@ -1918,7 +1918,7 @@ export function registerB2bWriteTools(
 				.optional(),
 		},
 		write("organization_profile_update", {
-			destructive: false,
+			destructive: true,
 			// The profile is the public artist/venue page.
 			openWorld: true,
 		}),
@@ -2095,7 +2095,7 @@ export function registerB2bWriteTools(
 			mode: qrMode.optional(),
 			...qrTarget,
 		},
-		write("master_qrs_update", { destructive: false }),
+		write("master_qrs_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchMasterQrsId({ path: { id }, body, client })),
 	);
