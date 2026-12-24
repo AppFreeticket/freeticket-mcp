@@ -15,15 +15,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
   `mcp_tool_called` (no tool arguments or results), on when
   `POSTHOG_PROJECT_TOKEN` is set (`POSTHOG_HOST` optional). Never over stdio.
 - `src/enum-parity.test.ts`: every closed list of values a tool accepts must
-  match the contract's, so a value added to the API cannot go missing here.
+  match the contract's, so a value added to the API cannot go missing here. It
+  also fails when a tool does not declare a field of the contract (body or
+  query), unless the test lists it with its reason.
+- `site_put` (`PUT /site`): edits the workspace's own site in two steps the
+  server enforces. The first call saves nothing and returns the changes against
+  the live site, including the stored fields the body leaves out, plus a
+  `confirmToken`; only the same body with that token is saved. If the body or
+  the site changes in between, the token no longer works.
+- `ticket_types_create` / `ticket_types_update`: `priceStages`,
+  `maxPerCustomer`, `sortOrder`, `instructions`, `accentColor`, `imageUrl` and
+  the members-only gate (`membersOnlyEnabled`, `membersOnlyPlanId`).
+- `sales_create`: `items[].seats` for numbered ticket types.
+- `reconciliation` and `reports_export_reconciliation`: `event` and
+  `eventDate`. `plans_subscribers`: `status`, `limit` and `cursor` (only the
+  first page was reachable). `admin_users`: `workspaceId`. `admin_audit_log`:
+  `actorId`, `targetType`. `admin_feature_flags_list`: `scope`, `scopeId`.
+- Errors carry the next step of their `error.code`, not only of the HTTP
+  status.
 
 ### Changed
 - Every update tool that can overwrite or clear stored content is now
   `destructiveHint: true` (OpenAI review 6.3 flagged `content_posts_update`):
   the `*_update` tools, `organization_*_update`, `admin_feature_flags_set`,
   `content_series_set_published` and `content_videos_set_series`.
-- Contract synced: `/api/v1` 1.63.0 → 1.92.0; client regenerated. `PUT /site`
-  has no tool yet.
+- Contracts synced: `/api/v1` 1.63.0 → 1.92.0, `/api/admin` 1.9.0 → 1.11.0,
+  `/api/public` 0.11.1 → 0.13.1; clients regenerated.
+- Report descriptions: paid tickets and courtesies are counted apart
+  (`courtesyTickets`, `ticketsIssued`; `unitsCourtesy` and `courtesyCost` in
+  `reports_financials`), `net` is an estimate, and `reports_by_event` /
+  `reports_timeseries` need UTC instants with `Z`.
 - `staff_update_role` no longer offers `SUPER_ADMIN`.
 - `admin_workspaces` and `admin_users` list the values of `status` and `role`
   instead of taking free text.

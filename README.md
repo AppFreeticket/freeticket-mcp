@@ -246,7 +246,7 @@ and ask for confirmation.
 | Community meetups | `content_meetups_list` · `content_meetups_get` | `content_meetups_create` · `content_meetups_update` · `content_meetups_publish` · `content_meetups_cancel` · `content_meetups_rsvp_review` · `content_meetups_attendance` |
 | Digital products and courses | `products_list` · `products_get` | `products_delete` (creating, editing and publishing: dashboard or CLI) |
 | Videos, series and lives (Mux) | `content_series_list` · `content_lives_chat` | `content_videos_update` · `content_videos_set_published` · `content_videos_set_series` · `content_videos_delete` · `content_series_create` · `content_series_update` · `content_series_set_published` · `content_series_delete` · `content_lives_create` 🔒 · `content_lives_update` · `content_lives_reset_key` 🔒 · `content_lives_delete` |
-| Website and profile | `website_get` · `site_get` (the workspace's own headless site, when it has one) · `organization_profile_get` | `website_put` (full replace, destructive) · `website_set_published` · `organization_update` · `organization_analytics_update` · `organization_profile_update` |
+| Website and profile | `website_get` · `site_get` (the workspace's own headless site, when it has one) · `organization_profile_get` | `website_put` (full replace, destructive) · `site_put` (two steps: the first call saves nothing and returns the changes and a `confirmToken`) · `website_set_published` · `organization_update` · `organization_analytics_update` · `organization_profile_update` |
 | Ticket templates | `ticket_templates_list` | `ticket_templates_create` · `ticket_templates_update` · `ticket_templates_delete` · `ticket_templates_instantiate` |
 | Box-office QR codes | `master_qrs_list` 🔒 | `master_qrs_create` 🔒 · `master_qrs_update` 🔒 · `master_qrs_set_active` · `master_qrs_delete` |
 
@@ -423,8 +423,8 @@ pnpm dev          # runs the server over stdio
 pnpm typecheck && pnpm test
 ```
 
-Contracts this build targets: B2B **1.92.0**, superadmin **1.9.0**, public
-**0.11.1**. All three are served by `free-admin` and are the only source of
+Contracts this build targets: B2B **1.92.0**, superadmin **1.11.0**, public
+**0.13.1**. All three are served by `free-admin` and are the only source of
 truth, on separate semver lineages. To propagate a backend change, use the
 `contract-sync` agent from the
 [ai-native](https://github.com/AppFreeticket/ai-native) umbrella — and check for

@@ -159,12 +159,12 @@ describe("tool registration", () => {
 		// 1.33–1.36 (sales_transfer, sales_recipient_update, tickets_checkin_undo,
 		// events_viewers_add/delete, events_validators_add, staff_resend_invite,
 		// staff_access_set) + the 3 merch_products_* writes from 1.37–1.42
-		// + courtesy_requests_create (1.47). The buyer community writes
+		// + courtesy_requests_create (1.47) + site_put (1.92). The buyer community writes
 		// (customer_community_*, 1.47–1.55) live in ./customer-community.ts.
 		// The customer_* writes (6 + the 3 customer_addresses_*) live in the
 		// buyer layer (./customer.ts) since 0.24.0.
 		// sales_refund left the MCP (OpenAI plugin review, nov-2026).
-		expect(t.length).toBe(105);
+		expect(t.length).toBe(106);
 		expect(new Set(t).size).toBe(t.length);
 		for (const n of [
 			"events_create",

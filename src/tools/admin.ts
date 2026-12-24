@@ -95,6 +95,7 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 				.enum(["SUPER_ADMIN", "ADMIN", "STAFF", "VIEWER", "MINCULTURA"])
 				.optional()
 				.describe("Filter by role"),
+			workspaceId: z.string().optional().describe("Filter by workspace"),
 			limit: limitParam,
 			cursor: z.string().optional(),
 		},
@@ -123,6 +124,8 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 		"Superadmin audit log (GET /api/admin/audit-log).",
 		{
 			action: z.string().optional().describe("Filter by action"),
+			actorId: z.string().optional().describe("Filter by who did it"),
+			targetType: z.string().optional().describe("Filter by target type"),
 			from: z.string().optional().describe("From (ISO 8601)"),
 			to: z.string().optional().describe("To (ISO 8601)"),
 			limit: limitParam,
@@ -357,7 +360,11 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 		server,
 		"admin_feature_flags_list",
 		"Lists feature flags, optionally by key (GET /api/admin/feature-flags).",
-		{ key: z.string().optional().describe("Filter by key") },
+		{
+			key: z.string().optional().describe("Filter by key"),
+			scope: z.enum(["global", "plan", "workspace"]).optional(),
+			scopeId: z.string().optional().describe("Plan or workspace id"),
+		},
 		async (q) => run(getFeatureFlags({ query: q, client })),
 	);
 	server.tool(

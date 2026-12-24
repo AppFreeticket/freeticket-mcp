@@ -1,7 +1,7 @@
 import type { Client } from "@hey-api/client-fetch";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { type Creds, run } from "../api";
+import { type Creds, okResult, run } from "../api";
 import {
 	deleteContentCommentsId,
 	deleteContentLivesId,
@@ -26,6 +26,7 @@ import {
 	deleteTicketTypesId,
 	deleteVenuesId,
 	deleteWebhooksId,
+	getSite,
 	patchContentChannelsId,
 	patchContentLivesId,
 	patchContentMeetupsId,
@@ -105,10 +106,12 @@ import {
 	putEventsIdArtists,
 	putMasterQrsIdActive,
 	putMerchProductsIdImages,
+	putSite,
 	putStaffIdAccess,
 	putWebsite,
 	putWebsitePublished,
 } from "../client/sdk.gen";
+import { siteChanges, siteToken } from "../site-changes";
 import { WEBHOOKS_PAUSED, write } from "../tool-meta";
 
 /** Remind the agent in the description, not only in the annotation. */
@@ -369,6 +372,65 @@ export function registerB2bWriteTools(
 	);
 
 	// ── Ticket types ─────────────────────────────────────────────────────────
+	const ticketTypeExtras = {
+		priceStages: z
+			.array(
+				z.object({
+					name: z.string().min(1).max(60),
+					price: z.number().min(0).max(9999999999),
+					endsAt: z
+						.string()
+						.nullish()
+						.describe("Stage closes at (ISO 8601), before the date starts"),
+					quantity: z
+						.number()
+						.int()
+						.positive()
+						.nullish()
+						.describe("Tickets at this price"),
+				}),
+			)
+			.max(5)
+			.optional()
+			.describe(
+				"Price stages before the final `price`, in order, each with " +
+					"`endsAt` or `quantity`. REPLACES all of them: `[]` = fixed " +
+					"price, absent = keep",
+			),
+		maxPerCustomer: z
+			.number()
+			.int()
+			.positive()
+			.optional()
+			.describe("Cumulative cap per buyer (default 6)"),
+		sortOrder: z.number().int().min(0).optional().describe("Display order"),
+		instructions: z
+			.string()
+			.nullish()
+			.describe("Shown to the buyer after paying; null clears"),
+		accentColor: z
+			.string()
+			.nullish()
+			.describe("#FFD102, #1EBBB2, #8505DC, #E5484D or #000000; null clears"),
+		membersOnlyEnabled: z
+			.boolean()
+			.optional()
+			.describe(
+				"true = only members of `membersOnlyPlanId` can buy, false = " +
+					"anyone, absent = keep",
+			),
+		membersOnlyPlanId: z
+			.string()
+			.max(50)
+			.nullish()
+			.describe("Plan id; only together with `membersOnlyEnabled: true`"),
+		imageUrl: z
+			.string()
+			.url()
+			.max(2000)
+			.nullish()
+			.describe("Own image; null clears"),
+	};
 	server.tool(
 		"ticket_types_create",
 		`Creates a ticket type for a date (POST /ticket-types).${PAID_ON_PUBLIC}`,
@@ -401,13 +463,14 @@ export function registerB2bWriteTools(
 				.min(1)
 				.nullish()
 				.describe("seats.io category key (numbered events)"),
+			...ticketTypeExtras,
 		},
 		write("ticket_types_create", { destructive: false }),
 		async (body) => run(postTicketTypes({ body, client })),
 	);
 	server.tool(
 		"ticket_types_update",
-		"Updates a ticket type — price, stock, visibility " +
+		"Updates a ticket type — price and stages, stock, limits, visibility " +
 			"(PATCH /ticket-types/{id})." +
 			PAID_ON_PUBLIC,
 		{
@@ -433,6 +496,7 @@ export function registerB2bWriteTools(
 				.min(1)
 				.nullish()
 				.describe("seats.io category key (numbered events)"),
+			...ticketTypeExtras,
 		},
 		write("ticket_types_update", { destructive: true }),
 		async ({ id, ...body }) =>
@@ -470,6 +534,10 @@ export function registerB2bWriteTools(
 					z.object({
 						ticketTypeId: z.string(),
 						quantity: z.number().int().positive(),
+						seats: z
+							.array(z.string().min(1))
+							.optional()
+							.describe("Seat labels, on numbered ticket types"),
 					}),
 				)
 				.describe("Order items"),
@@ -1774,6 +1842,116 @@ export function registerB2bWriteTools(
 	// Website, profile, organization identity, ticket templates and box-office
 	// QR codes. Writes need ADMIN; an event-scoped key gets 403.
 	const nullableText = (max: number) => z.string().max(max).nullable();
+	const siteFlag = z.boolean();
+	const siteText = (max: number) => z.string().max(max).optional();
+	const siteSocial = z.string().max(500).nullish();
+	server.tool(
+		"site_put",
+		"Edits the workspace's OWN site, on its own domain (PUT /site). Two " +
+			"steps, enforced here: the first call saves NOTHING and returns " +
+			"`changes`, compared with the live site, and a `confirmToken`. Show " +
+			"the changes to the user; if they agree, repeat the same call with " +
+			"that `confirmToken`. `config` is a FULL REPLACEMENT: start from " +
+			"`site_get`. `identity` is partial. Requires ADMIN.",
+		{
+			config: z
+				.object({
+					version: z.literal(1),
+					modules: z
+						.object({
+							shows: siteFlag,
+							membresias: siteFlag,
+							enVivo: siteFlag,
+							media: siteFlag,
+							listaDeEspera: siteFlag,
+							newsletter: siteFlag,
+							tienda: siteFlag,
+							comunidad: siteFlag,
+							encuentros: siteFlag,
+							formularios: siteFlag,
+							compraEnSitio: siteFlag,
+						})
+						.strict(),
+					hero: z
+						.object({
+							eyebrow: siteText(80),
+							title: siteText(120),
+							subtitle: siteText(280),
+							ctaLabel: siteText(40),
+							ctaHref: siteText(500),
+						})
+						.strict(),
+					seo: z
+						.object({
+							title: siteText(70),
+							description: siteText(170),
+							ogImageUrl: siteText(1000),
+						})
+						.strict(),
+					faq: z
+						.array(
+							z
+								.object({
+									q: z.string().min(1).max(200),
+									a: z.string().min(1).max(1000),
+								})
+								.strict(),
+						)
+						.max(20),
+				})
+				.strict()
+				.optional()
+				.describe("The whole object, as `site_get` returns it"),
+			identity: z
+				.object({
+					bio: z.string().max(5000).nullish(),
+					socials: z
+						.object({
+							instagram: siteSocial,
+							tiktok: siteSocial,
+							youtube: siteSocial,
+						})
+						.strict()
+						.optional()
+						.describe("https URLs"),
+				})
+				.strict()
+				.optional()
+				.describe("Absent keeps, null clears. Shared with the profile"),
+			confirmToken: z
+				.string()
+				.optional()
+				.describe("From the previous call, once the user agreed"),
+		},
+		// destructive: a full replace of `config` on a public site.
+		write("site_put", {
+			destructive: true,
+			idempotent: true,
+			openWorld: true,
+		}),
+		async ({ confirmToken, ...body }) => {
+			const request = getSite({ client });
+			const read = await request.catch(() => undefined);
+			// No current site, nothing to compare with: never write blind.
+			if (!read?.data) return run(request);
+			const current = read.data.data;
+			const changes = siteChanges(current, body);
+			if (changes.length === 0)
+				return okResult({ saved: false, domain: current.domain, changes });
+			const token = siteToken(current, body);
+			if (confirmToken !== token)
+				return okResult({
+					saved: false,
+					domain: current.domain,
+					changes,
+					confirmToken: token,
+					next: confirmToken
+						? "NOT saved: the site or the body changed since that confirmToken. Show these changes and ask again."
+						: "NOT saved yet. Show these changes to the user; if they agree, repeat the same call with this confirmToken.",
+				});
+			return run(putSite({ body, client }));
+		},
+	);
 	const nullableUrl = z.string().url().max(500).nullish();
 	server.tool(
 		"website_put",

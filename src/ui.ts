@@ -238,7 +238,7 @@ const VIEW_HTML = `<!DOCTYPE html>
     "reference", "ticketCode", "status", "eventStatus", "saleStatus",
     "startsAt", "nextDate", "checkedInAt", "confirmedAt", "createdAt",
     "city", "capacity", "sold", "reserved", "available", "quantity",
-    "ticketsSold", "salesCount", "revenue", "total", "buyerTotal", "price",
+    "ticketsSold", "courtesyTickets", "salesCount", "revenue", "total", "buyerTotal", "price",
     "currency",
   ];
   // Ids, urls and long prose are never the answer to the question that was

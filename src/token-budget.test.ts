@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { createClient, createConfig } from "@hey-api/client-fetch";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	CODE_HINTS,
 	capJson,
 	errorResult,
 	httpErrorResult,
@@ -567,5 +569,27 @@ describe("trimmed views keep the fields that change a ticket's meaning", () => {
 		expect(JSON.parse(res.content[0].text).data).toEqual([
 			{ reference: "r1", ticketKind: "courtesy" },
 		]);
+	});
+});
+
+describe("hints by error.code", () => {
+	const hintOf = (status: number, code: string) =>
+		JSON.parse(
+			errorResult(status, { error: { code, message: "m" } }).content[0].text,
+		).error.hint;
+
+	it("the code wins over the status, and unknown codes fall back", () => {
+		expect(hintOf(401, "WORKSPACE_DELETED")).toContain("whoami");
+		expect(hintOf(401, "UNAUTHORIZED")).toContain("credential");
+		expect(hintOf(403, "toString")).toContain("Forbidden");
+	});
+
+	it("only knows codes the contract has", () => {
+		const contract = readFileSync("openapi.json", "utf8");
+		const missing = Object.keys(CODE_HINTS).filter(
+			(c) => !new RegExp(`\\b${c}\\b`).test(contract),
+		);
+		// Sent for a read-only key, not documented in the contract yet.
+		expect(missing).toEqual(["READ_ONLY_KEY"]);
 	});
 });

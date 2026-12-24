@@ -12,8 +12,8 @@ import { root, toolOperations } from "./test-support/contract";
  * free-admin stays missing here and nothing fails: that is how the `ventas`
  * section was lost, in a tool that replaces the whole access.
  *
- * Only parameters the tool declares are compared; one it leaves out is a
- * choice of the tool.
+ * The same goes for the fields themselves: one the contract accepts and the
+ * tool does not declare has to be listed in UNDECLARED with its reason.
  */
 
 /** Values of the contract a tool deliberately does not offer, with the reason. */
@@ -22,6 +22,22 @@ const OMITTED: Record<string, { values: string[]; reason: string }> = {
 		values: ["SUPER_ADMIN"],
 		reason: "platform role, not a staff role",
 	},
+};
+
+/**
+ * Contract fields (query or body) a tool does not declare, with the reason.
+ * Any other one fails "declares every field of the contract".
+ */
+const UNDECLARED: Record<string, string> = {
+	"public_orders_create items[].seats":
+		"numbered seats need a buyer session; this tool is anonymous",
+	"staff_list workspaceIds": "sent from the MCP's own `workspace` parameter",
+	"tickets_checkin source":
+		"which QR format was scanned: only a scanner knows it",
+	"content_member_posts_reject banAuthor":
+		"always false: banning is its own tool, content_members_ban",
+	"content_member_posts_remove banAuthor":
+		"always false: banning is its own tool, content_members_ban",
 };
 
 /** Enum parameters that exist only in the MCP. */
@@ -83,8 +99,10 @@ const specOf = (toolFile: string) =>
 
 const sorted = (values: Iterable<unknown>) => [...values].map(String).sort();
 
-describe("tool enums match the contract", () => {
+describe("tool inputs match the contract", () => {
 	const compared = new Map<string, { tool: string[]; contract: string[] }>();
+	const undeclared: string[] = [];
+	let fields = 0;
 	const toolOnly = new Set<string>();
 
 	beforeAll(async () => {
@@ -106,10 +124,18 @@ describe("tool enums match the contract", () => {
 				specOf(entry.file),
 				entry.ops.map((o) => o.where),
 			);
-			for (const [path, values] of collect(
-				tool.inputSchema,
-				tool.inputSchema,
-			)) {
+			const mine = collect(tool.inputSchema, tool.inputSchema);
+			const inPath = entry.ops
+				.flatMap((o) => [...o.where.matchAll(/\{(\w+)\}/g)])
+				.map((m) => m[1]);
+			for (const path of contract.keys()) {
+				// Path parameters may be renamed (`{ticketCode}` is `code`), and
+				// the parent of a missing item (`seats[]`) already says it.
+				if (!path || path.endsWith("[]") || inPath.includes(path)) continue;
+				fields++;
+				if (!mine.has(path)) undeclared.push(`${tool.name} ${path}`);
+			}
+			for (const [path, values] of mine) {
 				const theirs = contract.get(path);
 				if (!theirs) {
 					if (values.size) toolOnly.add(path);
@@ -140,6 +166,12 @@ describe("tool enums match the contract", () => {
 			"ventas",
 		);
 		expect([...toolOnly]).toEqual(MCP_ONLY);
+	});
+
+	it("declares every field of the contract", () => {
+		// Exact match, so a reason that no longer applies fails too.
+		expect(undeclared.sort()).toEqual(Object.keys(UNDECLARED).sort());
+		expect(fields).toBeGreaterThan(400);
 	});
 
 	it("has no stale omission", () => {
