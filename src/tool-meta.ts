@@ -44,3 +44,9 @@ export function write(
 		openWorldHint: flags.openWorld ?? false,
 	};
 }
+
+/** Shared by the webhooks_* tools; the contract says the same on /webhooks. */
+export const WEBHOOKS_PAUSED =
+	" Deliveries are currently PAUSED platform-wide: webhooks can be " +
+	"registered, listed and edited, but no event is sent. Poll `sales_list` " +
+	"instead.";

@@ -546,3 +546,26 @@ function envelope404() {
 		},
 	};
 }
+
+describe("trimmed views keep the fields that change a ticket's meaning", () => {
+	it("sales_tickets returns voidedAt", async () => {
+		const voidedAt = "2026-12-01T10:00:00.000Z";
+		const { call } = await connect(() =>
+			json({ data: [{ id: "t1", voidedAt, seatBlocked: false }] }),
+		);
+		const res = await call("sales_tickets", { id: "s1" });
+		expect(JSON.parse(res.content[0].text).data).toEqual([
+			{ id: "t1", voidedAt },
+		]);
+	});
+
+	it("reports_export_attendees returns ticketKind", async () => {
+		const { call } = await connect(() =>
+			json({ data: [{ reference: "r1", ticketKind: "courtesy", phone: "1" }] }),
+		);
+		const res = await call("reports_export_attendees");
+		expect(JSON.parse(res.content[0].text).data).toEqual([
+			{ reference: "r1", ticketKind: "courtesy" },
+		]);
+	});
+});

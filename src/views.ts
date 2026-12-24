@@ -77,6 +77,7 @@ export const SALE_TICKET_FIELDS = [
 	"checkedInAt",
 	"refundedAt",
 	"refundAmount",
+	"voidedAt",
 ] as const;
 
 export const SALE_ATTEMPT_FIELDS = [
@@ -103,6 +104,7 @@ export const ATTENDEE_FIELDS = [
 	"ticketTypeId",
 	"ticketTypeName",
 	"saleStatus",
+	"ticketKind",
 	"createdAt",
 ] as const;
 

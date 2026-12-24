@@ -423,8 +423,8 @@ pnpm dev          # runs the server over stdio
 pnpm typecheck && pnpm test
 ```
 
-Contracts this build targets: B2B **1.45.0**, superadmin **1.8.0**, public
-**0.10.1**. All three are served by `free-admin` and are the only source of
+Contracts this build targets: B2B **1.92.0**, superadmin **1.9.0**, public
+**0.11.1**. All three are served by `free-admin` and are the only source of
 truth, on separate semver lineages. To propagate a backend change, use the
 `contract-sync` agent from the
 [ai-native](https://github.com/AppFreeticket/ai-native) umbrella — and check for

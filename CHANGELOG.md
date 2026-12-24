@@ -14,12 +14,33 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 - Hosted server only: PostHog events `mcp_session_initialized` and
   `mcp_tool_called` (no tool arguments or results), on when
   `POSTHOG_PROJECT_TOKEN` is set (`POSTHOG_HOST` optional). Never over stdio.
+- `src/enum-parity.test.ts`: every closed list of values a tool accepts must
+  match the contract's, so a value added to the API cannot go missing here.
 
 ### Changed
 - Every update tool that can overwrite or clear stored content is now
   `destructiveHint: true` (OpenAI review 6.3 flagged `content_posts_update`):
   the `*_update` tools, `organization_*_update`, `admin_feature_flags_set`,
   `content_series_set_published` and `content_videos_set_series`.
+- Contract synced: `/api/v1` 1.63.0 → 1.92.0; client regenerated. `PUT /site`
+  has no tool yet.
+- `staff_update_role` no longer offers `SUPER_ADMIN`.
+- `admin_workspaces` and `admin_users` list the values of `status` and `role`
+  instead of taking free text.
+
+### Fixed
+- `staff_access_set` accepts the `ventas` section. The tool replaces the whole
+  access, so without it a member with sales access lost it. The description
+  asks for the member's current access first.
+- `sales_create` said a complimentary ticket had no charge: the attendee pays
+  0, but the organizer is charged the courtesy fee (`serviceFee` + `iva`).
+- `sales_tickets` returns `voidedAt` and `reports_export_attendees` returns
+  `ticketKind` in the trimmed view.
+- `public_orders_get` promised a ticket code that the API never returns there.
+- `webhooks_*` say that deliveries are paused platform-wide.
+- `ticket_types_create` / `ticket_types_update`: on a seated event the seat map
+  zone decides the capacity.
+- `admin_users_update` accepts the `MERCH_MANAGER` role.
 
 ### Removed
 - The "Advanced options" credentials form on the OAuth consent page and its

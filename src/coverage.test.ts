@@ -136,6 +136,10 @@ const EXCLUDED: Record<string, string> = {
 	// (customer_live_chat) and posts (customer_live_chat_send) without it.
 	postCustomerLivesIdChatToken:
 		"browser Realtime subscription token — agents use customer_live_chat / customer_live_chat_send",
+	// Replaces the whole site configuration (contract 1.92). site_get reads it;
+	// the write has no tool yet.
+	putSite:
+		"full replace of the own site's configuration — no tool yet, edited in the dashboard",
 	postMerchProductsImagesUploadUrl:
 		"signed upload URL for raw file bytes — uploading from disk belongs to the CLI (`ft merch products`)",
 };
