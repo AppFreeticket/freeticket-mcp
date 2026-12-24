@@ -305,7 +305,7 @@ export const getWorkspacesId = <ThrowOnError extends boolean = false>(
 
 /**
  * Actualizar tenant
- * Requiere sesión de plataforma con rol `SUPER_ADMIN`. Además de los datos básicos, permite configurar el white-label enterprise: `webTemplate` (plantilla de la página pública), `customDomain` (dominio apex propio, hostname sin esquema ni ruta; se guarda en minúsculas y sin `www.`; `null` lo desvincula) y `customDomainVerifiedAt`. FUERA DE ALCANCE de este endpoint: el alta real del dominio, que sigue siendo manual — agregar el dominio al proyecto de Vercel, sumarlo a la env var `ENTERPRISE_CUSTOM_DOMAINS` y redesplegar (`serverActions.allowedOrigins` se evalúa en build). Esta ruta solo persiste el registro administrativo; hasta ese redeploy el dominio no resuelve al tenant.
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`. Además de los datos básicos, permite configurar el white-label enterprise: `webTemplate` (plantilla de la página pública), `customDomain` (dominio apex propio, hostname sin esquema ni ruta; se guarda en minúsculas y sin `www.`; `null` lo desvincula) y `customDomainVerifiedAt`. Cambiar `customDomain` sin enviar `customDomainVerifiedAt` borra la verificación anterior. FUERA DE ALCANCE de este endpoint: el alta real del dominio, que sigue siendo manual — agregar el dominio al proyecto de Vercel, sumarlo a la env var `ENTERPRISE_CUSTOM_DOMAINS` y redesplegar (`serverActions.allowedOrigins` se evalúa en build). Esta ruta solo persiste el registro administrativo; hasta ese redeploy el dominio no resuelve al tenant.
  */
 export const patchWorkspacesId = <ThrowOnError extends boolean = false>(
 	options: Options<PatchWorkspacesIdData, ThrowOnError>,

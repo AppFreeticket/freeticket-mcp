@@ -434,6 +434,45 @@ function fieldErrors(details: unknown): string[] {
 }
 
 /**
+ * Next step for the errors the contract names: the status alone misleads (a
+ * 401 `WORKSPACE_DELETED` is not fixed by logging in again). Same codes as
+ * `ft` (freeticket-cli, src/lib/api.ts), worded for tools.
+ */
+export const CODE_HINTS: Record<string, string> = {
+	WORKSPACE_DELETED:
+		"That workspace was deleted. See the ones still available with `whoami`; reconnecting to the same one will not help.",
+	READ_ONLY_KEY:
+		"This credential can only read. Ask the user to reconnect with write permission.",
+	SECTION_FORBIDDEN:
+		"The user's access to this workspace does not include this section. An administrator has to grant it.",
+	ACCESS_EXPIRED:
+		"The user's access to this workspace has expired. An administrator has to renew it.",
+	EVENT_SCOPE_FORBIDDEN:
+		"This key is limited to specific events and this is outside them.",
+	IDENTITY_VERIFICATION_REQUIRED:
+		"Paid tickets need the workspace's identity verification approved: the user completes it in the dashboard. Then check the event before repeating this.",
+	SEAT_MAP_CATEGORIES_UNCOVERED:
+		"Create a ticket type for each zone in `details.zones`, or have the user block its seats, then retry.",
+	SEATSIO_INVALID:
+		"Every seated date needs its ticket types mapped to categories of its seat map (`seatsioCategoryKey`). Fix the mapping and retry.",
+	SEAT_NOT_AVAILABLE:
+		"Another sale took that seat (`details.seat`) and nothing was created. Choose other seats.",
+	MANUAL_REFUND_REQUIRED:
+		"Nothing was refunded. This refund is done by hand from the dashboard.",
+	TICKET_VOIDED:
+		"The organizer voided this ticket: it does not open the door and that cannot be undone. Do not retry.",
+	SELF_ACCESS:
+		"Nobody can change their own access. Another administrator has to do it.",
+	ALREADY_HAS_ACCESS:
+		"This user already belongs to a workspace: an administrator of the other one has to add them there.",
+	SLUG_TAKEN: "That slug is already in use. Choose another one.",
+	INVALID_CURSOR:
+		"That cursor is not valid here. Start again without `cursor`.",
+	IDEMPOTENCY_KEY_REUSED:
+		"That idempotency key was already used for a different request. Use a new one only for a new operation.",
+};
+
+/**
  * Recovery hint per HTTP status: what the agent should do next instead of
  * retrying blindly. `retryable` comes from the server's envelope when present
  * (free-admin's source of truth, src/lib/api/http.ts); the status table is the
@@ -536,7 +575,13 @@ export function errorResult(
 			? body.error
 			: { code: String(body.error) };
 	const retryAfterSeconds = parseRetryAfter(retryAfterHeader);
-	const { hint, retryable } = recoveryHint(status, body, retryAfterSeconds);
+	const { hint: byStatus, retryable } = recoveryHint(
+		status,
+		body,
+		retryAfterSeconds,
+	);
+	const code = err.code ?? "";
+	const hint = Object.hasOwn(CODE_HINTS, code) ? CODE_HINTS[code] : byStatus;
 	const payload = {
 		error: {
 			...err,

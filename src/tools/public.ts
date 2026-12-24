@@ -27,8 +27,14 @@ export function registerPublicTools(server: McpServer, client: Client): void {
 		{
 			q: z.string().optional().describe("Search by name/description"),
 			city: z.string().optional().describe("Filter by venue city"),
-			from: z.string().optional().describe("Dates from (ISO 8601)"),
-			to: z.string().optional().describe("Dates until (ISO 8601)"),
+			from: z
+				.string()
+				.optional()
+				.describe("Dates from (ISO 8601; no offset = Bogotá time)"),
+			to: z
+				.string()
+				.optional()
+				.describe("Dates until (ISO 8601; a bare date includes the whole day)"),
 			page: z.number().int().min(1).optional().describe("Page (default 1)"),
 			pageSize: z
 				.number()
@@ -83,7 +89,7 @@ export function registerPublicTools(server: McpServer, client: Client): void {
 	server.tool(
 		"public_orders_get",
 		"Status of a B2C order — pending | paid | expired | cancelled — plus the tickets once paid (GET /public/orders/{id}). " +
-			"`ticketCode` is always null here: the QR reaches the buyer by email and in their FreeTicket account.",
+			"`ticketCode` is always null here: the QR reaches the buyer by email and in their FreeTicket account. `voidedAt` set = the organizer voided that ticket.",
 		{
 			id: z.string().describe("Order id (returned by public_orders_create)"),
 		},
@@ -92,7 +98,7 @@ export function registerPublicTools(server: McpServer, client: Client): void {
 	);
 	server.tool(
 		"public_tickets_resend",
-		"Resends a ticket QR and email to the buyer address (POST /public/tickets/{code}/resend). Rate limited; the email always goes to the original address of the purchase.",
+		"Resends a ticket QR and email to the buyer address (POST /public/tickets/{code}/resend). At most 1 per minute and 5 per hour per order; the email always goes to the original address of the purchase.",
 		{
 			code: z.string().describe("Ticket code"),
 			email: z

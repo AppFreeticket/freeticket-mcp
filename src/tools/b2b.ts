@@ -109,6 +109,21 @@ const saleChannel = z
 const saleStatus = z
 	.enum(["PENDING", "CONFIRMED", "ABANDONED", "CANCELLED", "REFUNDED"])
 	.describe("Sale status");
+/** by-event and timeseries reject anything else with a 400. */
+const UTC_INSTANT = "UTC instant with Z, e.g. 2026-08-01T00:00:00Z";
+const utcInstant = z.string().optional();
+const DATE_BOGOTA = "Event date (ISO 8601; no offset = Bogotá time)";
+/** Same split in summary, by-event and timeseries (contract 1.73). */
+const PAID_VS_COURTESY =
+	"`ticketsSold`, `salesCount` and `revenue` cover PAID sales only; " +
+	"`courtesyTickets` are the complimentary ones and `ticketsIssued` both.";
+const eventFilters = {
+	event: z.string().optional().describe("Filter by event"),
+	eventDate: z
+		.string()
+		.optional()
+		.describe("Filter by event date (wins over `event`)"),
+};
 
 /**
  * Global mode (gap #3) is the **default** on the read tools that list: a
@@ -405,10 +420,16 @@ export function registerB2bTools(
 	server.tool(
 		"plans_subscribers",
 		"Subscribers/members of a plan (GET /membership-plans/{id}/subscribers).",
-		{ id: z.string().describe("Plan id") },
+		{
+			id: z.string().describe("Plan id"),
+			status: z
+				.enum(["PENDING", "ACTIVE", "EXPIRED", "CANCELLED", "PAUSED"])
+				.optional(),
+			...paging,
+		},
 		read("plans_subscribers"),
-		async ({ id }) =>
-			run(getMembershipPlansIdSubscribers({ path: { id }, client })),
+		async ({ id, ...query }) =>
+			run(getMembershipPlansIdSubscribers({ path: { id }, query, client })),
 	);
 
 	uiTool(
@@ -508,7 +529,8 @@ export function registerB2bTools(
 			"not widen to every workspace: these are an object, not rows, and adding " +
 			"up KPIs across tenants means nothing. Without `workspace` it answers " +
 			"for the account's default one — call it once per id to compare, or use " +
-			"`reports_by_event` / `reports_financials`, which do aggregate rows.",
+			"`reports_by_event` / `reports_financials`, which do aggregate rows. " +
+			PAID_VS_COURTESY,
 		{
 			period: z.enum(["7d", "30d", "90d", "1y"]).optional(),
 			workspace: z
@@ -531,12 +553,14 @@ export function registerB2bTools(
 		"reports_by_event",
 		"Sales report with one row per event: revenue, tickets sold and " +
 			"remaining availability (GET /reports/by-event). Optional `from`/`to` " +
-			"(ISO 8601) limit the sales counted and `status` counts only sales in " +
-			"that status. Use it to compare how events are selling; for workspace " +
+			"limit the sales counted and `status` counts only sales in " +
+			"that status (default CONFIRMED). " +
+			PAID_VS_COURTESY +
+			" Use it to compare how events are selling; for workspace " +
 			`KPIs use \`reports_summary\`.${ACROSS}`,
 		{
-			from: z.string().optional().describe("From (ISO 8601)"),
-			to: z.string().optional().describe("To (ISO 8601)"),
+			from: utcInstant.describe(`From, ${UTC_INSTANT}`),
+			to: utcInstant.describe(`To, ${UTC_INSTANT}`),
 			status: saleStatus.optional(),
 			workspace: workspaceParam,
 		},
@@ -548,11 +572,11 @@ export function registerB2bTools(
 	uiTool(
 		server,
 		"reports_timeseries",
-		"Revenue/tickets time series (GET /reports/timeseries).",
+		`Revenue/tickets time series, in UTC buckets (GET /reports/timeseries). ${PAID_VS_COURTESY}`,
 		{
 			interval: z.enum(["day", "week", "month"]),
-			from: z.string().optional(),
-			to: z.string().optional(),
+			from: utcInstant.describe(`From, ${UTC_INSTANT}`),
+			to: utcInstant.describe(`To, ${UTC_INSTANT}`),
 			event: z.string().optional().describe("Filter by event"),
 			workspace: workspaceParam,
 		},
@@ -568,8 +592,8 @@ export function registerB2bTools(
 		{
 			eventId: z.string().optional(),
 			eventDateId: z.string().optional(),
-			from: z.string().optional(),
-			to: z.string().optional(),
+			from: z.string().optional().describe(DATE_BOGOTA),
+			to: z.string().optional().describe(DATE_BOGOTA),
 			includeDrafts: z
 				.string()
 				.optional()
@@ -601,6 +625,7 @@ export function registerB2bTools(
 				])
 				.optional(),
 			provider: z.string().optional().describe("Payment provider"),
+			...eventFilters,
 			page: z.string().optional(),
 			page_size: z.string().optional(),
 			workspace: workspaceParam,
@@ -684,9 +709,11 @@ export function registerB2bTools(
 		"reports_financials",
 		"Financial statement per date: gross, platform fee, face value, gateway " +
 			"commission, the 4x1000 tax and the net to settle, plus the status of the " +
-			"associated settlement (GET /reports/financials). These are the " +
-			"authoritative numbers from the Settlements panel — there is no need to " +
-			"recompute them by crossing /sales with Mercado Pago.",
+			"associated settlement (GET /reports/financials). `unitsSold`, " +
+			"`facial` and `platformFee` cover paid sales only: courtesies are in " +
+			"`unitsCourtesy` and what they cost the organizer in `courtesyCost`, " +
+			"already deducted from `net`. `net` is a live ESTIMATE; once a " +
+			"settlement exists, `settlementAmount` is what it pays.",
 		{
 			event: z.string().optional().describe("Filter by event"),
 			past: z
@@ -763,6 +790,7 @@ export function registerB2bTools(
 				])
 				.optional(),
 			provider: z.string().optional(),
+			...eventFilters,
 		},
 		read("reports_export_reconciliation"),
 		async (q) => run(getReportsExportsReconciliation({ query: q, client })),
@@ -872,7 +900,8 @@ export function registerB2bTools(
 	uiTool(
 		server,
 		"reports_live_attendance",
-		"Event dates happening right now, with check-in progress: `sold`, " +
+		"Event dates happening right now, with check-in progress: `issued` " +
+			"(paid tickets plus courtesies; `sold` is the same number), " +
 			"`validated` and `validatedPct` (0-100), sorted by `sold` " +
 			"(GET /reports/live-attendance). Includes hosted shows in the " +
 			"workspace's venues (occupancy only). Meant for polling during a show.",
@@ -1080,7 +1109,7 @@ export function registerB2bTools(
 			"complete) and the public `identity` (name, bio, logo, socials) " +
 			"(GET /site). It is not the FreeTicket page of the workspace: that is " +
 			"`website_get`. 404 `NOT_FOUND` = the workspace has no active own site. " +
-			'Read-only: it is edited in the dashboard ("Mi sitio").',
+			"Edit it with `site_put`.",
 		read("site_get"),
 		async () => run(getSite({ client })),
 	);

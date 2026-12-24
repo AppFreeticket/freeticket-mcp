@@ -77,11 +77,20 @@ export type PublicTicketType = {
 
 export type PublicEventDate = {
 	id: string;
+	/**
+	 * Human label for the date. When the organizer did not name it, derived from the date (in the event timezone) and the venue.
+	 */
 	label: string | null;
 	startsAt: string;
 	endsAt: string | null;
 	timezone: string;
+	/**
+	 * Venue of this date, or the event's default venue when the date has none. Same value in the detail and in /availability.
+	 */
 	venueName: string | null;
+	/**
+	 * Venue city (same fallback as `venueName`). Never empty: null when unknown.
+	 */
 	city: string | null;
 };
 
@@ -108,11 +117,20 @@ export type PublicAvailability = {
 	slug: string;
 	dates: Array<{
 		id: string;
+		/**
+		 * Human label for the date. When the organizer did not name it, derived from the date (in the event timezone) and the venue.
+		 */
 		label: string | null;
 		startsAt: string;
 		endsAt: string | null;
 		timezone: string;
+		/**
+		 * Venue of this date, or the event's default venue when the date has none. Same value in the detail and in /availability.
+		 */
 		venueName: string | null;
+		/**
+		 * Venue city (same fallback as `venueName`). Never empty: null when unknown.
+		 */
 		city: string | null;
 		ticketTypes: Array<PublicTicketType>;
 	}>;
@@ -141,10 +159,14 @@ export type OrderCreated = {
 
 export type OrderTicket = {
 	/**
-	 * Ticket code, for reference. null while the QR gate is closed: it is only delivered when the event starts in 72 hours or less (or already started), the same rule as the buyer portal.
+	 * Always null: ticket codes are never returned by this endpoint. The buyer gets them by email and in their account. Kept so existing clients do not break.
 	 */
 	ticketCode: string | null;
 	ticketTypeName: string;
+	/**
+	 * Instant (ISO 8601, UTC) at which the organizer voided this ticket, or null. A voided ticket does not open the door and voiding cannot be undone. It is NOT a refund: the order keeps its status and total.
+	 */
+	voidedAt: string | null;
 };
 
 export type OrderStatus = {
@@ -156,91 +178,6 @@ export type OrderStatus = {
 	expiresAt: string | null;
 	tickets: Array<OrderTicket>;
 };
-
-export type GetEventsSlugData = {
-	body?: never;
-	path: {
-		slug: string;
-	};
-	query?: never;
-	url: "/events/{slug}";
-};
-
-export type GetEventsSlugErrors = {
-	/**
-	 * Missing or invalid credential.
-	 */
-	401: _Error;
-	/**
-	 * Insufficient role or resource not accessible.
-	 */
-	403: _Error;
-	/**
-	 * Resource does not exist or is out of scope.
-	 */
-	404: _Error;
-	/**
-	 * Request body/parameter validation failed.
-	 */
-	422: _Error;
-};
-
-export type GetEventsSlugError = GetEventsSlugErrors[keyof GetEventsSlugErrors];
-
-export type GetEventsSlugResponses = {
-	/**
-	 * OK
-	 */
-	200: {
-		data: PublicEventDetail;
-	};
-};
-
-export type GetEventsSlugResponse =
-	GetEventsSlugResponses[keyof GetEventsSlugResponses];
-
-export type GetEventsSlugAvailabilityData = {
-	body?: never;
-	path: {
-		slug: string;
-	};
-	query?: never;
-	url: "/events/{slug}/availability";
-};
-
-export type GetEventsSlugAvailabilityErrors = {
-	/**
-	 * Missing or invalid credential.
-	 */
-	401: _Error;
-	/**
-	 * Insufficient role or resource not accessible.
-	 */
-	403: _Error;
-	/**
-	 * Resource does not exist or is out of scope.
-	 */
-	404: _Error;
-	/**
-	 * Request body/parameter validation failed.
-	 */
-	422: _Error;
-};
-
-export type GetEventsSlugAvailabilityError =
-	GetEventsSlugAvailabilityErrors[keyof GetEventsSlugAvailabilityErrors];
-
-export type GetEventsSlugAvailabilityResponses = {
-	/**
-	 * OK
-	 */
-	200: {
-		data: PublicAvailability;
-	};
-};
-
-export type GetEventsSlugAvailabilityResponse =
-	GetEventsSlugAvailabilityResponses[keyof GetEventsSlugAvailabilityResponses];
 
 export type PostTicketsCodeResendData = {
 	body: ResendTicketRequest;
@@ -306,11 +243,11 @@ export type GetEventsData = {
 		 */
 		city?: string;
 		/**
-		 * Dates from (ISO 8601)
+		 * Dates from (ISO 8601; no offset = Bogotá time)
 		 */
 		from?: string;
 		/**
-		 * Dates until (ISO 8601)
+		 * Dates until (ISO 8601; no offset = Bogotá time; a bare date includes the whole day)
 		 */
 		to?: string;
 		/**
@@ -346,6 +283,10 @@ export type GetEventsErrors = {
 	 * Request body/parameter validation failed.
 	 */
 	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
 };
 
 export type GetEventsError = GetEventsErrors[keyof GetEventsErrors];
@@ -360,6 +301,99 @@ export type GetEventsResponses = {
 };
 
 export type GetEventsResponse = GetEventsResponses[keyof GetEventsResponses];
+
+export type GetEventsSlugData = {
+	body?: never;
+	path: {
+		slug: string;
+	};
+	query?: never;
+	url: "/events/{slug}";
+};
+
+export type GetEventsSlugErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type GetEventsSlugError = GetEventsSlugErrors[keyof GetEventsSlugErrors];
+
+export type GetEventsSlugResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: PublicEventDetail;
+	};
+};
+
+export type GetEventsSlugResponse =
+	GetEventsSlugResponses[keyof GetEventsSlugResponses];
+
+export type GetEventsSlugAvailabilityData = {
+	body?: never;
+	path: {
+		slug: string;
+	};
+	query?: never;
+	url: "/events/{slug}/availability";
+};
+
+export type GetEventsSlugAvailabilityErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type GetEventsSlugAvailabilityError =
+	GetEventsSlugAvailabilityErrors[keyof GetEventsSlugAvailabilityErrors];
+
+export type GetEventsSlugAvailabilityResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: PublicAvailability;
+	};
+};
+
+export type GetEventsSlugAvailabilityResponse =
+	GetEventsSlugAvailabilityResponses[keyof GetEventsSlugAvailabilityResponses];
 
 export type PostOrdersData = {
 	body: CreateOrderRequest;
@@ -455,5 +489,5 @@ export type GetOrdersIdResponse =
 	GetOrdersIdResponses[keyof GetOrdersIdResponses];
 
 export type ClientOptions = {
-	baseUrl: "https://admin.appfreeticket.com/api/public" | (string & {});
+	baseUrl: "https://appfreeticket.com/api/public" | (string & {});
 };

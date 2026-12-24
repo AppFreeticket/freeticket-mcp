@@ -2,7 +2,7 @@
 	"openapi": "3.1.0",
 	"info": {
 		"title": "FreeTicket Admin API",
-		"version": "1.9.0",
+		"version": "1.11.0",
 		"description": "API REST de superadmin de FreeTicket (cross-tenant). Autenticación por sesión de plataforma (staff con rol SUPER_ADMIN) o por service token (PAT) vía `Authorization: Bearer <token>` — NO usa API key de tenant. Aislada del contrato B2B /api/v1."
 	},
 	"servers": [
@@ -376,7 +376,7 @@
 				"operationId": "patchWorkspacesId",
 				"tags": ["workspaces"],
 				"summary": "Actualizar tenant",
-				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`. Además de los datos básicos, permite configurar el white-label enterprise: `webTemplate` (plantilla de la página pública), `customDomain` (dominio apex propio, hostname sin esquema ni ruta; se guarda en minúsculas y sin `www.`; `null` lo desvincula) y `customDomainVerifiedAt`. FUERA DE ALCANCE de este endpoint: el alta real del dominio, que sigue siendo manual — agregar el dominio al proyecto de Vercel, sumarlo a la env var `ENTERPRISE_CUSTOM_DOMAINS` y redesplegar (`serverActions.allowedOrigins` se evalúa en build). Esta ruta solo persiste el registro administrativo; hasta ese redeploy el dominio no resuelve al tenant.",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`. Además de los datos básicos, permite configurar el white-label enterprise: `webTemplate` (plantilla de la página pública), `customDomain` (dominio apex propio, hostname sin esquema ni ruta; se guarda en minúsculas y sin `www.`; `null` lo desvincula) y `customDomainVerifiedAt`. Cambiar `customDomain` sin enviar `customDomainVerifiedAt` borra la verificación anterior. FUERA DE ALCANCE de este endpoint: el alta real del dominio, que sigue siendo manual — agregar el dominio al proyecto de Vercel, sumarlo a la env var `ENTERPRISE_CUSTOM_DOMAINS` y redesplegar (`serverActions.allowedOrigins` se evalúa en build). Esta ruta solo persiste el registro administrativo; hasta ese redeploy el dominio no resuelve al tenant.",
 				"security": [
 					{
 						"session": []
@@ -1941,7 +1941,7 @@
 						"name": "from",
 						"in": "query",
 						"required": false,
-						"description": "ISO 8601",
+						"description": "ISO 8601 (no offset = Bogotá time; invalid → 422)",
 						"schema": {
 							"type": "string"
 						}
@@ -1950,7 +1950,7 @@
 						"name": "to",
 						"in": "query",
 						"required": false,
-						"description": "ISO 8601",
+						"description": "ISO 8601 (no offset = Bogotá time; a bare date includes the whole day; invalid → 422)",
 						"schema": {
 							"type": "string"
 						}
@@ -6484,7 +6484,21 @@
 							{
 								"type": "null"
 							}
-						]
+						],
+						"description": "Plan de lotes en serie. null = sin lotes o un solo lote."
+					},
+					"singleBatchSize": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Tamaño del lote si la campaña se lanzó con `single_batch`; null en los demás casos."
 					},
 					"deliveriesByStatus": {
 						"type": "object",
@@ -6587,6 +6601,7 @@
 					"promotedEvent",
 					"filter",
 					"batchPlan",
+					"singleBatchSize",
 					"deliveriesByStatus",
 					"topErrors",
 					"sentByHour",
@@ -7020,6 +7035,10 @@
 					},
 					"orgName": {
 						"type": "string"
+					},
+					"publicUrl": {
+						"type": "string",
+						"description": "URL pública a la que enlazan las campañas de este evento, sin UTM: el dominio propio del organizador si lo tiene activo, o la ficha de appfreeticket.com."
 					}
 				},
 				"required": [
@@ -7033,7 +7052,8 @@
 					"venueName",
 					"city",
 					"status",
-					"orgName"
+					"orgName",
+					"publicUrl"
 				],
 				"additionalProperties": false
 			},
@@ -7147,9 +7167,29 @@
 							"intervalMinutes"
 						],
 						"additionalProperties": false
+					},
+					{
+						"type": "object",
+						"properties": {
+							"mode": {
+								"type": "string",
+								"const": "single_batch"
+							},
+							"firstAt": {
+								"type": "string",
+								"description": "ISO 8601 con offset (ej. `2026-11-03T19:00:00-05:00`)."
+							},
+							"batchSize": {
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 200
+							}
+						},
+						"required": ["mode", "firstAt", "batchSize"],
+						"additionalProperties": false
 					}
 				],
-				"description": "Cuándo sale. `scheduled` y `batches` tienen que estar en el futuro. Por WhatsApp, la hora se ajusta a la ventana de 9:00–20:00 de Bogotá (la respuesta trae la real en `scheduledAt`). Lotes solo por WhatsApp, con un tope diario de 150 si firma FreeTicket y 200 si firma una organización."
+				"description": "Cuándo sale. `scheduled`, `batches` y `single_batch` tienen que estar en el futuro. Por WhatsApp, la hora se ajusta a la ventana de 9:00–20:00 de Bogotá (la respuesta trae la real en `scheduledAt`). Lotes solo por WhatsApp, con un tope diario de 150 si firma FreeTicket y 200 si firma una organización. `batches` se repite solo hasta agotar la audiencia; `single_batch` manda un único lote y deja el resto en espera, sin agendar nada, hasta `POST /crm/campaigns/{id}/batches/next`."
 			},
 			"AdminCrmLaunchInput": {
 				"type": "object",

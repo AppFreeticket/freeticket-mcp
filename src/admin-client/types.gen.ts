@@ -353,11 +353,18 @@ export type AdminCrmCampaignDetail = {
 	 * null = campaña v1 (segmento previo al CRM v2).
 	 */
 	filter: AdminCrmAudienceFilter | null;
+	/**
+	 * Plan de lotes en serie. null = sin lotes o un solo lote.
+	 */
 	batchPlan: {
 		batchSize: number;
 		perDay: number;
 		intervalMinutes: number;
 	} | null;
+	/**
+	 * Tamaño del lote si la campaña se lanzó con `single_batch`; null en los demás casos.
+	 */
+	singleBatchSize: number | null;
 	deliveriesByStatus: {
 		[key: string]: number;
 	};
@@ -487,6 +494,10 @@ export type AdminCrmEventOption = {
 	city: string | null;
 	status: string;
 	orgName: string;
+	/**
+	 * URL pública a la que enlazan las campañas de este evento, sin UTM: el dominio propio del organizador si lo tiene activo, o la ficha de appfreeticket.com.
+	 */
+	publicUrl: string;
 };
 
 export type AdminCrmEventDateOption = {
@@ -505,7 +516,7 @@ export type AdminCrmEventDateOption = {
 };
 
 /**
- * Cuándo sale. `scheduled` y `batches` tienen que estar en el futuro. Por WhatsApp, la hora se ajusta a la ventana de 9:00–20:00 de Bogotá (la respuesta trae la real en `scheduledAt`). Lotes solo por WhatsApp, con un tope diario de 150 si firma FreeTicket y 200 si firma una organización.
+ * Cuándo sale. `scheduled`, `batches` y `single_batch` tienen que estar en el futuro. Por WhatsApp, la hora se ajusta a la ventana de 9:00–20:00 de Bogotá (la respuesta trae la real en `scheduledAt`). Lotes solo por WhatsApp, con un tope diario de 150 si firma FreeTicket y 200 si firma una organización. `batches` se repite solo hasta agotar la audiencia; `single_batch` manda un único lote y deja el resto en espera, sin agendar nada, hasta `POST /crm/campaigns/{id}/batches/next`.
  */
 export type AdminCrmTiming =
 	| {
@@ -527,6 +538,14 @@ export type AdminCrmTiming =
 			batchSize: number;
 			perDay: number;
 			intervalMinutes: number;
+	  }
+	| {
+			mode: "single_batch";
+			/**
+			 * ISO 8601 con offset (ej. `2026-11-03T19:00:00-05:00`).
+			 */
+			firstAt: string;
+			batchSize: number;
 	  };
 
 export type AdminCrmLaunchInput = {
@@ -1849,11 +1868,11 @@ export type GetAuditLogData = {
 		action?: string;
 		targetType?: string;
 		/**
-		 * ISO 8601
+		 * ISO 8601 (no offset = Bogotá time; invalid → 422)
 		 */
 		from?: string;
 		/**
-		 * ISO 8601
+		 * ISO 8601 (no offset = Bogotá time; a bare date includes the whole day; invalid → 422)
 		 */
 		to?: string;
 		/**
