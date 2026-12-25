@@ -1337,7 +1337,7 @@ export const postSettlementsFiles = <ThrowOnError extends boolean = false>(
 
 /**
  * Borrar una liquidación (ESCRITURA: dinero, irreversible)
- * Requiere sesión de plataforma con rol `SUPER_ADMIN`. ESCRITURA IRREVERSIBLE (`x-ft-destructive`): exige `{ "confirm": true }` en el cuerpo; sin él responde 422 `CONFIRMATION_REQUIRED` y no borra nada. Igual que el panel, una liquidación de EVENTO se puede borrar en cualquier estado (incluida una `PAID`). Una de MEMBRESÍAS solo en `DRAFT` o `GENERATED`: al borrarla sus cobros vuelven a quedar pendientes, en la misma transacción; si ya se envió, 409 `INVALID_STATE` y no se toca nada. El estado previo completo queda en `GET /audit-log` como `settlement.delete`. El PDF queda en el bucket. 404 si no existe. No expuesta por el MCP (`x-ft-mcp`).
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`. ESCRITURA IRREVERSIBLE (`x-ft-destructive`): exige `{ "confirm": true }` en el cuerpo; sin él responde 422 `CONFIRMATION_REQUIRED` y no elimina nada. `reason` (opcional) queda en el registro. Una liquidación `PAID` no se puede eliminar: 409 `INVALID_STATE`. Una de EVENTO se elimina en cualquier otro estado; una de MEMBRESÍAS solo en `DRAFT` o `GENERATED`: al eliminarla sus cobros vuelven a quedar pendientes, en la misma transacción; si ya se envió, 409 `INVALID_STATE` y no se toca nada. El estado previo completo queda en `GET /audit-log` como `settlement.delete`. La liquidación deja de aparecer en todas las lecturas y la función se puede liquidar de nuevo. 404 si no existe o ya se eliminó. No expuesta por el MCP (`x-ft-mcp`).
  */
 export const deleteSettlementsId = <ThrowOnError extends boolean = false>(
 	options: Options<DeleteSettlementsIdData, ThrowOnError>,
@@ -1389,7 +1389,7 @@ export const getSettlementsId = <ThrowOnError extends boolean = false>(
 
 /**
  * Regenerar el PDF con el reparto bancario (ESCRITURA: dinero)
- * Requiere sesión de plataforma con rol `SUPER_ADMIN`. ESCRITURA (`x-ft-destructive`): reemplaza el PDF de una liquidación en `AWAITING_PAYMENT` por el definitivo, con las cuentas y montos del reparto del organizador. Usa la misma comisión y costo fijo que la generación automática (`commissionRate` en %, `fixedFee` base sin IVA). No cambia el monto: si el saldo recalculado no coincide con él responde 409 `AMOUNT_MISMATCH` y no escribe nada (hay que generar la liquidación desde cero). 409 `INVALID_STATE` si no es de EVENTO (una de membresías no se regenera), no está esperando el pago, no tiene reparto o no está asociada a una función. 404 si no existe. 503 `STORAGE_UNAVAILABLE` / 502 `UPLOAD_FAILED` / 500 `DRAFT_FAILED`. No expuesta por el MCP (`x-ft-mcp`). Queda en `GET /audit-log` como `settlement.regenerate`.
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`. ESCRITURA (`x-ft-destructive`): reemplaza el PDF de una liquidación en `AWAITING_PAYMENT` por el definitivo, con las cuentas y montos del reparto del organizador. `commissionRate` (en %) y `fixedFee` (base sin IVA) son opcionales: sin valor se usan los que quedaron guardados al generar o ajustar la liquidación. No cambia el monto: si el saldo recalculado no coincide con él responde 409 `AMOUNT_MISMATCH` y no escribe nada (hay que generar la liquidación desde cero). 409 `INVALID_STATE` si no es de EVENTO (una de membresías no se regenera), no está esperando el pago, no tiene reparto o no está asociada a una función. 404 si no existe. 503 `STORAGE_UNAVAILABLE` / 502 `UPLOAD_FAILED` / 500 `DRAFT_FAILED`. No expuesta por el MCP (`x-ft-mcp`). Queda en `GET /audit-log` como `settlement.regenerate`.
  */
 export const postSettlementsIdRegenerate = <
 	ThrowOnError extends boolean = false,
@@ -1419,7 +1419,7 @@ export const postSettlementsIdRegenerate = <
 
 /**
  * Enviar una liquidación al organizador (ESCRITURA: envía correo)
- * Requiere sesión de plataforma con rol `SUPER_ADMIN`. ESCRITURA (`x-ft-destructive`): `GENERATED` → `SENT`; desde acá el organizador la ve, puede repartir el pago y recibe un correo (best-effort: si el correo falla, el envío queda hecho). Exige `{ "confirm": true }`; sin él, 422 `CONFIRMATION_REQUIRED` y no pasa nada. 409 `INVALID_STATE` si no está en `GENERATED` (ya enviada, o en otro estado): reintentar no re-notifica. 404 si no existe. 429 con `Retry-After` (20 cada 10 min por usuario). No expuesta por el MCP (`x-ft-mcp`). Queda en `GET /audit-log` como `settlement.send`.
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`. ESCRITURA (`x-ft-destructive`): `GENERATED` → `SENT`; desde ese momento el organizador la ve, puede repartir el pago y recibe un correo. Si `amount` es 0 o negativo no hay nada que transferir: pasa directo a `PAID` como informativa y así llega en `status`. También deja en cola las facturas electrónicas al organizador cuando aplican. El correo es best-effort: si falla, el envío queda hecho. Exige `{ "confirm": true }`; sin él, 422 `CONFIRMATION_REQUIRED` y no pasa nada. 409 `INVALID_STATE` si no está en `GENERATED` (ya enviada, o en otro estado): reintentar no re-notifica. 404 si no existe. 429 con `Retry-After` (20 cada 10 min por usuario). No expuesta por el MCP (`x-ft-mcp`). Queda en `GET /audit-log` como `settlement.send`.
  */
 export const postSettlementsIdSend = <ThrowOnError extends boolean = false>(
 	options: Options<PostSettlementsIdSendData, ThrowOnError>,

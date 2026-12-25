@@ -4,4 +4,4 @@
  * package.json by src/plugin.test.ts. Its own module so src/api.ts can read it
  * without importing src/server.ts (which imports api.ts).
  */
-export const VERSION = "0.25.0";
+export const VERSION = "0.26.0";

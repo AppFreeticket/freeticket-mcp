@@ -431,6 +431,9 @@ export type TicketTypeCreate = {
 	organizerAbsorbsFee: boolean;
 	saleStartsAt?: string | null;
 	saleEndsAt?: string | null;
+	/**
+	 * Seat map category. When a new one is assigned and nothing has been sold, `capacity` is limited to the seats in that category: a smaller value sent in the same request is kept, and a larger or absent one becomes the number of seats. If the seat map cannot be read, `capacity` is left as it was sent or stored and `warnings[]` carries `SEAT_MAP_UNREADABLE`.
+	 */
 	seatsioCategoryKey?: string | null;
 	/**
 	 * Price stages BEFORE the final `price`, in order (max 5). Replaces all existing stages; `[]` = fixed price; absent = keep the current ones.
@@ -477,6 +480,9 @@ export type TicketTypeUpdate = {
 	organizerAbsorbsFee?: boolean;
 	saleStartsAt?: string | null;
 	saleEndsAt?: string | null;
+	/**
+	 * Seat map category. When a new one is assigned and nothing has been sold, `capacity` is limited to the seats in that category: a smaller value sent in the same request is kept, and a larger or absent one becomes the number of seats. If the seat map cannot be read, `capacity` is left as it was sent or stored and `warnings[]` carries `SEAT_MAP_UNREADABLE`.
+	 */
 	seatsioCategoryKey?: string | null;
 	/**
 	 * Price stages BEFORE the final `price`, in order (max 5). Replaces all existing stages; `[]` = fixed price; absent = keep the current ones.
@@ -670,6 +676,14 @@ export type MembershipPlan = {
 		discount: boolean;
 		exclusiveContent: boolean;
 		merch: boolean;
+		/**
+		 * Free tickets included; null without that benefit.
+		 */
+		freeTicketQty: number | null;
+		/**
+		 * Discount percentage; null without that benefit.
+		 */
+		discountPct: number | null;
 	};
 	isActive: boolean;
 	/**
@@ -692,7 +706,7 @@ export type MembershipPlanCreate = {
 	name: string;
 	description?: string;
 	price: number;
-	currency: string;
+	currency: "COP" | "USD";
 	billingCycle: "MONTHLY" | "QUARTERLY" | "SEMIANNUAL" | "ANNUAL" | "LIFETIME";
 	benefitPresale: boolean;
 	benefitFreeTicket: boolean;
@@ -701,13 +715,27 @@ export type MembershipPlanCreate = {
 	benefitMerch: boolean;
 	isActive: boolean;
 	sortOrder: number;
+	/**
+	 * Required when `benefitFreeTicket` is turned on.
+	 */
+	benefitFreeTicketQty?: number;
+	/**
+	 * Required when `benefitDiscount` is turned on.
+	 */
+	benefitDiscountPct?: number;
 };
 
 export type MembershipPlanUpdate = {
 	name?: string;
 	description?: string | null;
 	price?: number;
+	/**
+	 * `COP` or `USD`. Any other stored value can be sent back.
+	 */
 	currency?: string;
+	/**
+	 * A `LIFETIME` plan cannot become recurring, nor the other way around.
+	 */
 	billingCycle?: "MONTHLY" | "QUARTERLY" | "SEMIANNUAL" | "ANNUAL" | "LIFETIME";
 	benefitPresale?: boolean;
 	benefitFreeTicket?: boolean;
@@ -716,6 +744,14 @@ export type MembershipPlanUpdate = {
 	benefitMerch?: boolean;
 	isActive?: boolean;
 	sortOrder?: number;
+	/**
+	 * Required when `benefitFreeTicket` is turned on.
+	 */
+	benefitFreeTicketQty?: number;
+	/**
+	 * Required when `benefitDiscount` is turned on.
+	 */
+	benefitDiscountPct?: number;
 };
 
 export type VenueCreate = {
@@ -762,13 +798,7 @@ export type StaffCreate = {
 };
 
 export type RoleUpdate = {
-	role:
-		| "SUPER_ADMIN"
-		| "ADMIN"
-		| "STAFF"
-		| "VIEWER"
-		| "MINCULTURA"
-		| "MERCH_MANAGER";
+	role: "ADMIN" | "STAFF" | "VIEWER" | "MERCH_MANAGER";
 };
 
 export type ReportSummary = {
@@ -1020,6 +1050,10 @@ export type StaffAccessUpdate = {
 	validatorEventIds?: Array<string>;
 	viewerEventIds?: Array<string>;
 	expiresAt?: string | null;
+	/**
+	 * `revision` from `GET /staff/{id}/access`. When sent, nothing is written if the access changed since then (409 `ACCESS_CHANGED`). Omit it to replace whatever is stored.
+	 */
+	revision?: string;
 };
 
 export type StaffAccess = {
@@ -1261,7 +1295,7 @@ export type ReportFinancialsRow = {
 	paymentFee: number;
 	wompiSalesWithoutRate: number;
 	/**
-	 * 4x1000 tax on (facial − paymentFee − courtesyCost). Negative when that base is negative (e.g. an event date with only courtesies). Integer COP pesos.
+	 * 4x1000 tax on (facial − paymentFee − courtesyCost). 0 when that base is negative (e.g. an event date with only courtesies). Integer COP pesos.
 	 */
 	gmf: number;
 	/**
@@ -1352,6 +1386,9 @@ export type Discount = {
 	code: string;
 	type: DiscountType;
 	value: number;
+	/**
+	 * The event when the code is limited to exactly one. null means every event of the workspace ONLY if `eventIds` is empty.
+	 */
 	eventId: string | null;
 	active: boolean;
 	maxUses: number | null;
@@ -1359,6 +1396,26 @@ export type Discount = {
 	startsAt: string | null;
 	endsAt: string | null;
 	createdAt: string;
+	/**
+	 * Events the code is limited to. Empty: every event.
+	 */
+	eventIds: Array<string>;
+	/**
+	 * Event dates the code is limited to. Empty: every date.
+	 */
+	eventDateIds: Array<string>;
+	/**
+	 * Ticket types the code is limited to. Empty: every type.
+	 */
+	ticketTypeIds: Array<string>;
+	/**
+	 * Purchases per person (account or document). null: no cap.
+	 */
+	maxUsesPerCustomer: number | null;
+	/**
+	 * The code stops working when the purchased date starts.
+	 */
+	untilEventStart: boolean;
 };
 
 export type DiscountCreate = {
@@ -1369,6 +1426,20 @@ export type DiscountCreate = {
 	maxUses?: number | null;
 	startsAt?: string | null;
 	endsAt?: string | null;
+	/**
+	 * Several events. Do not send together with `eventId`.
+	 */
+	eventIds?: Array<string>;
+	/**
+	 * Dates of those events, at least one per event.
+	 */
+	eventDateIds?: Array<string>;
+	/**
+	 * Ticket types of those events or dates, at least one of each.
+	 */
+	ticketTypeIds?: Array<string>;
+	maxUsesPerCustomer?: number | null;
+	untilEventStart?: boolean;
 };
 
 export type DiscountUpdate = {
@@ -1377,6 +1448,8 @@ export type DiscountUpdate = {
 	maxUses?: number | null;
 	startsAt?: string | null;
 	endsAt?: string | null;
+	maxUsesPerCustomer?: number | null;
+	untilEventStart?: boolean;
 };
 
 export type Webhook = {
@@ -3642,6 +3715,10 @@ export type OrganizationProfile = {
 	spotifyUrl: string | null;
 	youtubeUrl: string | null;
 	tiktokUrl: string | null;
+	/**
+	 * Street address of the workspace's fixed place (a bar, a theater). Public: the brand's page shows the one of its home workspace. Not the address of its events (see `/venues`).
+	 */
+	address: string | null;
 };
 
 export type OrganizationProfileUpdate = {
@@ -3673,7 +3750,14 @@ export type OrganizationProfileUpdate = {
 		email?: string | null;
 		phone?: string | null;
 		website?: string | null;
+		/**
+		 * Public street address. `null` removes it.
+		 */
+		address?: string | null;
 	};
+	/**
+	 * Each network takes a handle (`boom`, `@boom`) or a URL of that network; it is stored as an https URL. Another domain or scheme answers 400 `INVALID_SOCIAL_URL`.
+	 */
 	social?: {
 		instagramUrl?: string | null;
 		facebookUrl?: string | null;
@@ -4043,7 +4127,7 @@ export type SiteUpdate = {
 		 */
 		bio?: string | null;
 		/**
-		 * https URLs. null or "" clears one; absent keeps it.
+		 * Handle, `@handle` or full URL of each network; stored as the full https URL. null or "" clears one; absent keeps it.
 		 */
 		socials?: {
 			instagram?: string | null;
@@ -4571,6 +4655,46 @@ export type CustomerLiveChatMessageCreate = {
 
 export type CustomerLiveChatMessageCreated = {
 	message: CustomerLiveChatMessage;
+};
+
+export type StaffCurrentAccess = {
+	userId: string;
+	/**
+	 * null = no `accessType` describes this access (e.g. `STAFF` with no section limit, workspace reader, merch manager, organization admin): sending any of them would change what the person can do.
+	 */
+	accessType: ("admin" | "validador" | "personalizado" | "lectura") | null;
+	/**
+	 * Effective role in the active workspace.
+	 */
+	role:
+		| "SUPER_ADMIN"
+		| "ADMIN"
+		| "STAFF"
+		| "VIEWER"
+		| "MINCULTURA"
+		| "MERCH_MANAGER";
+	/**
+	 * Empty for `admin` and `lectura`, which have no section limit. null = no section limit and `accessType` is null.
+	 */
+	sections: Array<string> | null;
+	/**
+	 * Events the person can validate. Empty = all, when the access includes validation.
+	 */
+	validatorEventIds: Array<string>;
+	/**
+	 * Event dates the validation is limited to. Read-only: only the dashboard sets them, and `PUT` keeps the ones of the events that stay.
+	 */
+	validatorDateIds: Array<string>;
+	viewerEventIds: Array<string>;
+	/**
+	 * Last day of access (`YYYY-MM-DD`, workspace timezone), as `PUT` takes it. null = permanent. It can be in the past: the access has expired, and `PUT` rejects that date.
+	 */
+	expiresAt: string | null;
+	/**
+	 * Exact end (ISO 8601). It can be earlier than the end of `expiresAt`, e.g. when the access ends with a function; sending `expiresAt` back extends it to the end of that day.
+	 */
+	accessEndsAt: string | null;
+	revision: string;
 };
 
 export type PostAuthDeviceCodeData = {
@@ -6032,6 +6156,7 @@ export type PostTicketTypesResponses = {
 	 */
 	201: {
 		data: TicketType;
+		warnings?: Array<Warning>;
 	};
 };
 
@@ -6187,6 +6312,7 @@ export type PatchTicketTypesIdResponses = {
 	 */
 	200: {
 		data: TicketType;
+		warnings?: Array<Warning>;
 	};
 };
 
@@ -7478,6 +7604,59 @@ export type PostStaffIdResendInviteResponses = {
 export type PostStaffIdResendInviteResponse =
 	PostStaffIdResendInviteResponses[keyof PostStaffIdResendInviteResponses];
 
+export type GetStaffIdAccessData = {
+	body?: never;
+	headers?: {
+		/**
+		 * Active workspace to operate on. Optional: when omitted, the default workspace of the user who owns the key is used (pickActiveOrg). If it names a workspace that was deleted, or the key has no other workspace left, the answer is 401 with `error.code: "WORKSPACE_DELETED"`: call `GET /me`, which ignores a deleted workspace here, to list the ones still available.
+		 */
+		"X-Workspace-Id"?: string;
+	};
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/staff/{id}/access";
+};
+
+export type GetStaffIdAccessErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetStaffIdAccessError =
+	GetStaffIdAccessErrors[keyof GetStaffIdAccessErrors];
+
+export type GetStaffIdAccessResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: StaffCurrentAccess;
+	};
+};
+
+export type GetStaffIdAccessResponse =
+	GetStaffIdAccessResponses[keyof GetStaffIdAccessResponses];
+
 export type PutStaffIdAccessData = {
 	body: StaffAccessUpdate;
 	headers?: {
@@ -8589,6 +8768,10 @@ export type PatchDiscountsIdErrors = {
 	 * Resource does not exist or is out of scope.
 	 */
 	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
 	/**
 	 * Request body/parameter validation failed.
 	 */
@@ -14965,6 +15148,10 @@ export type PutSiteData = {
 };
 
 export type PutSiteErrors = {
+	/**
+	 * Bad request: malformed parameters.
+	 */
+	400: _Error;
 	/**
 	 * Missing or invalid credential.
 	 */

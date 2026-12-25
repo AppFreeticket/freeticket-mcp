@@ -93,6 +93,7 @@ describe.each([
 			accessType: "validador",
 			validatorEventIds: ["ev_1"],
 			expiresAt: null,
+			revision: "rev_1",
 		},
 		method: "PUT",
 		url: "https://api.test/api/v1/staff/user_9/access",
@@ -101,6 +102,60 @@ describe.each([
 			accessType: "validador",
 			validatorEventIds: ["ev_1"],
 			expiresAt: null,
+			revision: "rev_1",
+		},
+	},
+	{
+		tool: "staff_access_get",
+		args: { id: "user_9" },
+		method: "GET",
+		url: "https://api.test/api/v1/staff/user_9/access",
+		body: undefined,
+	},
+	{
+		tool: "discounts_create",
+		args: {
+			code: "GIRA",
+			type: "PERCENT",
+			value: 10,
+			eventIds: ["ev_1", "ev_2"],
+			eventDateIds: ["d_1", "d_2"],
+			ticketTypeIds: ["tt_1", "tt_2"],
+			maxUsesPerCustomer: 1,
+			untilEventStart: true,
+		},
+		method: "POST",
+		url: "https://api.test/api/v1/discounts",
+		body: {
+			code: "GIRA",
+			type: "PERCENT",
+			value: 10,
+			eventIds: ["ev_1", "ev_2"],
+			eventDateIds: ["d_1", "d_2"],
+			ticketTypeIds: ["tt_1", "tt_2"],
+			maxUsesPerCustomer: 1,
+			untilEventStart: true,
+		},
+	},
+	{
+		tool: "discounts_update",
+		args: { id: "dc_1", maxUsesPerCustomer: null, untilEventStart: false },
+		method: "PATCH",
+		url: "https://api.test/api/v1/discounts/dc_1",
+		// null (no cap) must reach the API, not be dropped.
+		body: { maxUsesPerCustomer: null, untilEventStart: false },
+	},
+	{
+		tool: "organization_profile_update",
+		args: {
+			contact: { address: "Calle 10 # 5-20" },
+			social: { instagramUrl: "@boom", tiktokUrl: null },
+		},
+		method: "PATCH",
+		url: "https://api.test/api/v1/organization/profile",
+		body: {
+			contact: { address: "Calle 10 # 5-20" },
+			social: { instagramUrl: "@boom", tiktokUrl: null },
 		},
 	},
 	{
@@ -621,5 +676,34 @@ describe("merch_products_create variant price", () => {
 	it("rejects a negative strikethrough price", () => {
 		expect(ok(product({ compareAtPrice: -1 }))).toBe(false);
 		expect(ok(product({ compareAtPrice: null }))).toBe(true);
+	});
+});
+
+describe("contract 1.93-1.99 inputs", () => {
+	it("staff_update_role rejects the platform roles", () => {
+		const ok = schemaOf("staff_update_role");
+		expect(ok({ id: "u", role: "MERCH_MANAGER" })).toBe(true);
+		expect(ok({ id: "u", role: "SUPER_ADMIN" })).toBe(false);
+		expect(ok({ id: "u", role: "MINCULTURA" })).toBe(false);
+	});
+	it("organization_profile_update takes handles, URLs and null, not empty text", () => {
+		const ok = schemaOf("organization_profile_update");
+		for (const v of ["boom", "@boom", "https://instagram.com/boom", null])
+			expect(ok({ social: { instagramUrl: v } })).toBe(true);
+		expect(ok({ social: { instagramUrl: "" } })).toBe(false);
+		expect(ok({ contact: { address: "a".repeat(201) } })).toBe(false);
+	});
+	it("discounts_create limits: 40-char code, 200 ids, positive cap", () => {
+		const ok = schemaOf("discounts_create");
+		const base = { code: "GIRA", type: "PERCENT", value: 10 };
+		expect(ok({ ...base, eventIds: ["ev_1"] })).toBe(true);
+		expect(ok({ ...base, code: "a".repeat(41) })).toBe(false);
+		expect(ok({ ...base, eventIds: Array(201).fill("ev") })).toBe(false);
+		expect(ok({ ...base, maxUsesPerCustomer: 0 })).toBe(false);
+	});
+	it("staff_access_set: revision is optional", () => {
+		const ok = schemaOf("staff_access_set");
+		expect(ok({ id: "u", accessType: "admin" })).toBe(true);
+		expect(ok({ id: "u", accessType: "admin", revision: "" })).toBe(false);
 	});
 });

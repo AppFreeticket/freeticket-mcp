@@ -463,6 +463,10 @@ export const CODE_HINTS: Record<string, string> = {
 		"The organizer voided this ticket: it does not open the door and that cannot be undone. Do not retry.",
 	SELF_ACCESS:
 		"Nobody can change their own access. Another administrator has to do it.",
+	ACCESS_CHANGED:
+		"Nothing was written: someone changed this access after you read it. Read `staff_access_get` again, redo the change on top of it and send the new `revision`.",
+	INVALID_SOCIAL_URL:
+		"Send the handle, `@handle` or a URL of that same network. Nothing was written.",
 	ALREADY_HAS_ACCESS:
 		"This user already belongs to a workspace: an administrator of the other one has to add them there.",
 	SLUG_TAKEN: "That slug is already in use. Choose another one.",

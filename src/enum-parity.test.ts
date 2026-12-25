@@ -17,12 +17,7 @@ import { root, toolOperations } from "./test-support/contract";
  */
 
 /** Values of the contract a tool deliberately does not offer, with the reason. */
-const OMITTED: Record<string, { values: string[]; reason: string }> = {
-	"staff_update_role role": {
-		values: ["SUPER_ADMIN"],
-		reason: "platform role, not a staff role",
-	},
-};
+const OMITTED: Record<string, { values: string[]; reason: string }> = {};
 
 /**
  * Contract fields (query or body) a tool does not declare, with the reason.

@@ -119,9 +119,16 @@ const CONFIRM = " ⚠️ Irreversible: confirm with the human before running it.
 
 /** Shared by the ticket type writes. */
 const CAPACITY =
-	"Tickets for sale. On a seated event the seat map zone decides: use its " +
-	"number of seats; saving the event in the dashboard recalculates it from " +
-	"the map";
+	"Tickets for sale. On a seated event, at most the seats of its " +
+	"`seatsioCategoryKey`";
+
+/** Shared by the ticket type writes (contract 1.95). */
+const SEAT_CATEGORY =
+	"seats.io category key (numbered events). Assigning a new one with nothing " +
+	"sold caps `capacity` at the seats of that category: a smaller value sent " +
+	"with it is kept, a larger or absent one becomes the number of seats. " +
+	"Warning `SEAT_MAP_UNREADABLE` in the response: the map could not be read " +
+	"and `capacity` was not adjusted";
 
 /** Shared by the three tools that can put the first price on an event (1.60). */
 const PAID_ON_PUBLIC =
@@ -458,11 +465,7 @@ export function registerB2bWriteTools(
 				.string()
 				.nullish()
 				.describe("Sales close at (ISO 8601); null = until the date"),
-			seatsioCategoryKey: z
-				.string()
-				.min(1)
-				.nullish()
-				.describe("seats.io category key (numbered events)"),
+			seatsioCategoryKey: z.string().min(1).nullish().describe(SEAT_CATEGORY),
 			...ticketTypeExtras,
 		},
 		write("ticket_types_create", { destructive: false }),
@@ -491,11 +494,7 @@ export function registerB2bWriteTools(
 				.string()
 				.nullish()
 				.describe("Sales close at (ISO 8601); null = until the date"),
-			seatsioCategoryKey: z
-				.string()
-				.min(1)
-				.nullish()
-				.describe("seats.io category key (numbered events)"),
+			seatsioCategoryKey: z.string().min(1).nullish().describe(SEAT_CATEGORY),
 			...ticketTypeExtras,
 		},
 		write("ticket_types_update", { destructive: true }),
@@ -684,16 +683,14 @@ export function registerB2bWriteTools(
 		"Changes the role of a staff member in this workspace, which sets what " +
 			"they can do: ADMIN manages everything (sales, refunds, " +
 			"staff), STAFF validates tickets at the door, VIEWER only reads, " +
-			"MERCH_MANAGER only runs the merch store, MINCULTURA is the Ministry " +
-			"of Culture auditor that only sees the global sales report " +
+			"MERCH_MANAGER only runs the merch store " +
 			"(PATCH /staff/{id}/role). An ADMIN can only assign STAFF or " +
 			"VIEWER, to users whose home workspace is this one; changing an " +
 			"admin, owner or MINCULTURA user takes a SUPER_ADMIN (403 `TARGET_ROLE_FORBIDDEN`). Takes " +
 			"effect immediately; confirm with the user first.",
 		{
 			id: z.string().describe("Member id"),
-			// SUPER_ADMIN is a platform role, not a staff role: not offered here.
-			role: z.enum(["ADMIN", "STAFF", "VIEWER", "MINCULTURA", "MERCH_MANAGER"]),
+			role: z.enum(["ADMIN", "STAFF", "VIEWER", "MERCH_MANAGER"]),
 		},
 		// destructive: a demotion removes access the member relied on, and a
 		// promotion to ADMIN hands over refunds and staff control.
@@ -715,14 +712,45 @@ export function registerB2bWriteTools(
 	);
 
 	// ── Comercial ────────────────────────────────────────────────────────────
+	const discountIds = z.array(z.string().min(1)).max(200).optional();
+	const discountLimits = {
+		maxUsesPerCustomer: z
+			.number()
+			.int()
+			.positive()
+			.nullish()
+			.describe("Purchases per person; null = no cap"),
+		untilEventStart: z
+			.boolean()
+			.optional()
+			.describe("Stops working when the purchased date starts"),
+	};
 	server.tool(
 		"discounts_create",
-		"Creates a coupon/discount (POST /discounts).",
+		"Creates a coupon/discount (POST /discounts). Without `eventId` or " +
+			"`eventIds` it is valid for EVERY event of the workspace. 422 when: a " +
+			"PERCENT `value` is not 1-100; `endsAt` is not after `startsAt`; " +
+			"`eventId` and `eventIds` are sent together; dates or ticket types are " +
+			"sent without their event; or a chosen event or date is left without " +
+			"any of the chosen dates or ticket types. 409: that code already " +
+			"exists for those events.",
 		{
-			code: z.string().describe("Coupon code"),
+			code: z
+				.string()
+				.min(1)
+				.max(40)
+				.describe("Coupon code; stored in upper case, without spaces"),
 			type: z.enum(["PERCENT", "FIXED"]),
 			value: z.number().describe("Percentage or fixed amount, per type"),
 			eventId: z.string().nullish().describe("Limit to one event"),
+			eventIds: discountIds.describe("Limit to several events"),
+			eventDateIds: discountIds.describe(
+				"Limit to these dates, at least one per event",
+			),
+			ticketTypeIds: discountIds.describe(
+				"Limit to these ticket types, at least one per event and date",
+			),
+			...discountLimits,
 			maxUses: z.number().int().nullish().describe("Max uses"),
 			startsAt: z.string().nullish().describe("Valid from (ISO 8601)"),
 			endsAt: z.string().nullish().describe("Valid until (ISO 8601)"),
@@ -732,12 +760,17 @@ export function registerB2bWriteTools(
 	);
 	server.tool(
 		"discounts_update",
-		"Updates a coupon/discount (PATCH /discounts/{id}).",
+		"Updates a coupon/discount (PATCH /discounts/{id}). The code, type, " +
+			"events, dates and ticket types cannot be changed. 422, checked against " +
+			"the stored coupon: a PERCENT `value` is not 1-100, or `endsAt` is not " +
+			"after `startsAt` even if only one is sent. 409: with these limits it " +
+			"would clash with another coupon with the same code.",
 		{
 			id: z.string().describe("Coupon id"),
 			active: z.boolean().optional(),
 			value: z.number().optional(),
 			maxUses: z.number().int().nullish(),
+			...discountLimits,
 			startsAt: z.string().nullish(),
 			endsAt: z.string().nullish(),
 		},
@@ -1852,7 +1885,8 @@ export function registerB2bWriteTools(
 			"`changes`, compared with the live site, and a `confirmToken`. Show " +
 			"the changes to the user; if they agree, repeat the same call with " +
 			"that `confirmToken`. `config` is a FULL REPLACEMENT: start from " +
-			"`site_get`. `identity` is partial. Requires ADMIN.",
+			"`site_get`. `identity` is partial. 400 `INVALID_SOCIAL_URL`: nothing " +
+			"is written. Requires ADMIN.",
 		{
 			config: z
 				.object({
@@ -1913,7 +1947,7 @@ export function registerB2bWriteTools(
 						})
 						.strict()
 						.optional()
-						.describe("https URLs"),
+						.describe("Handle, `@handle` or URL of that network"),
 				})
 				.strict()
 				.optional()
@@ -1962,7 +1996,8 @@ export function registerB2bWriteTools(
 			"columns `organization_profile_update` edits: a `null` here wipes them " +
 			"there too. Photo and cover are not edited here " +
 			"(`organization_update`). Errors: 403 `FEATURE_LOCKED` (plan without " +
-			`custom landing), 400 \`INVALID_SECTIONS\`. Requires ADMIN.${CONFIRM}`,
+			"custom landing), 400 `INVALID_SECTIONS`, 400 `INVALID_SOCIAL_URL`. " +
+			`Social links: handle, \`@handle\` or URL. Requires ADMIN.${CONFIRM}`,
 		{
 			name: z.string().min(1).max(100),
 			tagline: nullableText(200),
@@ -2052,18 +2087,17 @@ export function registerB2bWriteTools(
 		}),
 		async (body) => run(patchOrganizationAnalytics({ body, client })),
 	);
+	const socialLink = z.string().min(1).max(500).nullish();
 	server.tool(
 		"organization_profile_update",
 		"Updates the workspace profile by optional sections: `artist`, `visual` " +
 			"(brand photo/cover, on the umbrella organization), `contact` and " +
 			"`social` (PATCH /organization/profile). Only the fields sent are " +
-			"written; `null` clears an optional one. Sections apply in order " +
-			"artist → visual → contact → social and a failure keeps the earlier " +
-			"ones saved. Changing `artist.slug` changes the workspace's URLs. " +
+			"written; `null` clears an optional one. The errors below are answered " +
+			"before anything is written. Changing `artist.slug` changes the workspace's URLs. " +
 			"`visual` and `artist.name` also require being OWNER/ADMIN of the " +
-			"organization (403 `ORG_ADMIN_REQUIRED`, checked before writing " +
-			"anything). Errors: 409 `SLUG_TAKEN`, 409 `ORG_NOT_INITIALIZED`. " +
-			"Requires ADMIN.",
+			"organization (403 `ORG_ADMIN_REQUIRED`). Errors: 409 `SLUG_TAKEN`, " +
+			"409 `ORG_NOT_INITIALIZED`, 400 `INVALID_SOCIAL_URL`. Requires ADMIN.",
 		{
 			artist: z
 				.object({
@@ -2092,18 +2126,24 @@ export function registerB2bWriteTools(
 					email: z.string().email().max(200).nullish(),
 					phone: z.string().max(40).nullish(),
 					website: nullableUrl,
+					address: z
+						.string()
+						.max(200)
+						.nullish()
+						.describe("PUBLIC street address of the workspace's place"),
 				})
 				.optional(),
 			social: z
 				.object({
-					instagramUrl: nullableUrl,
-					facebookUrl: nullableUrl,
-					twitterUrl: nullableUrl,
-					spotifyUrl: nullableUrl,
-					youtubeUrl: nullableUrl,
-					tiktokUrl: nullableUrl,
+					instagramUrl: socialLink,
+					facebookUrl: socialLink,
+					twitterUrl: socialLink,
+					spotifyUrl: socialLink,
+					youtubeUrl: socialLink,
+					tiktokUrl: socialLink,
 				})
-				.optional(),
+				.optional()
+				.describe("Handle, `@handle` or URL of that network"),
 		},
 		write("organization_profile_update", {
 			destructive: true,
@@ -2457,9 +2497,9 @@ export function registerB2bWriteTools(
 		"staff_access_set",
 		"REPLACES what a staff member can do in the active workspace " +
 			"(PUT /staff/{id}/access): whatever the body leaves out is removed. " +
-			"Before calling it, get the member's CURRENT access and send back " +
-			"everything that must stay. No tool returns it (`staff_get` only has " +
-			"the role): ask the user to read it in the dashboard staff page. " +
+			"Read `staff_access_get` first and send back everything that must " +
+			"stay, plus its `revision`: 409 `ACCESS_CHANGED` (nothing is written) " +
+			"if someone changed it in between. " +
 			"`accessType`: `admin` (everything; only a SUPER_ADMIN grants it), " +
 			"`validador` (ticket validation only, limited to `validatorEventIds`, " +
 			"empty = every event), `personalizado` (only the listed `sections`; " +
@@ -2506,6 +2546,14 @@ export function registerB2bWriteTools(
 				.nullable()
 				.optional()
 				.describe("Last day of access (YYYY-MM-DD), null = permanent"),
+			revision: z
+				.string()
+				.min(1)
+				.max(64)
+				.optional()
+				.describe(
+					"From `staff_access_get`. Omitted, it overwrites whatever is stored",
+				),
 		},
 		write("staff_access_set", { destructive: true, idempotent: true }),
 		async ({ id, ...body }) =>

@@ -316,6 +316,9 @@ import type {
 	GetSiteResponse,
 	GetStaffData,
 	GetStaffError,
+	GetStaffIdAccessData,
+	GetStaffIdAccessError,
+	GetStaffIdAccessResponse,
 	GetStaffIdData,
 	GetStaffIdError,
 	GetStaffIdResponse,
@@ -1419,7 +1422,7 @@ export const getEventsIdViewers = <ThrowOnError extends boolean = false>(
  * Grant read-only access to an event's statistics
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * Gives the owner of `email` read-only access to this event's statistics and emails them the link. If no account exists for that email, a read-only (`VIEWER`) account is created with no access to the rest of the workspace, and a second email lets them set a password. The response does not say whether an account already existed (`newAccount` is deprecated and never sent). Idempotent per event and person: 201 when the access is new, 200 when it already existed (the notice email is sent again). 502 `EMAIL_NOT_SENT` when the email provider failed (the access WAS granted; retry to resend). `accessExpired: true` means this person's access to the active workspace has expired: the grant is saved, but they cannot see the statistics until someone renews that access. 403 `EXPIRY_FORBIDDEN` when the caller's own access to the workspace has an end date, because this access has none. Rate limited: 10 invitations per 10 minutes per API key (429 `RATE_LIMITED` with `Retry-After`).
+ * Gives the owner of `email` read-only access to this event's statistics and emails them the link. If no account exists for that email, a read-only (`VIEWER`) account is created with no access to the rest of the workspace, and a second email lets them set a password. If the account has not confirmed its email yet, access starts when it does. The response does not say whether an account already existed (`newAccount` is deprecated and never sent). Idempotent per event and person: 201 when the access is new, 200 when it already existed (the notice email is sent again). 502 `EMAIL_NOT_SENT` when the email provider failed (the access WAS granted; retry to resend). `accessExpired: true` means this person's access to the active workspace has expired: the grant is saved, but they cannot see the statistics until someone renews that access. 403 `EXPIRY_FORBIDDEN` when the caller's own access to the workspace has an end date, because this access has none. Rate limited: 10 invitations per 10 minutes per API key (429 `RATE_LIMITED` with `Retry-After`).
  */
 export const postEventsIdViewers = <ThrowOnError extends boolean = false>(
 	options: Options<PostEventsIdViewersData, ThrowOnError>,
@@ -1512,7 +1515,7 @@ export const getEventsIdValidators = <ThrowOnError extends boolean = false>(
  * Add a ticket validator to an event
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * Assigns door staff to this event. If no account exists for `email`, a `STAFF` account is created in the workspace and an invitation email is sent so they can set a password (`invited: true`). If the person is already a validator of this workspace, they are reactivated and this event is added to their list (assignments are additive: existing events are never removed; a validator with no events assigned already validates every event of the workspace, so nothing is added and they keep `allEvents: true`). New accounts are always limited to the `validar` section; existing accounts keep the access they had. A caller limited to some sections needs `validar` (403 `SECTION_FORBIDDEN`). If the caller's own access has an end date, new accounts get that same date, and an existing account whose access lasts longer is rejected (403 `EXPIRY_FORBIDDEN`). `userId` and `name` are only returned when the person is a member of the active workspace (otherwise only the `email` sent is echoed). 409 `VALIDATOR_OTHER_WORKSPACE` when that person cannot be assigned as a validator of this workspace (the message is intentionally generic). To remove a validator, change their access with `PUT /staff/{id}/access` or revoke it with `DELETE /staff/{id}`. Rate limited: 10 per 10 minutes per API key (429 `RATE_LIMITED` with `Retry-After`).
+ * Assigns door staff to this event. If no account exists for `email`, a `STAFF` account is created in the workspace and an invitation email is sent so they can set a password (`invited: true`). If the account has not confirmed its email yet, access starts when it does. If the person is already a validator of this workspace, they are reactivated and this event is added to their list (assignments are additive: existing events are never removed; a validator with no events assigned already validates every event of the workspace, so nothing is added and they keep `allEvents: true`). New accounts are always limited to the `validar` section; existing accounts keep the access they had. A caller limited to some sections needs `validar` (403 `SECTION_FORBIDDEN`). If the caller's own access has an end date, new accounts get that same date, and an existing account whose access lasts longer is rejected (403 `EXPIRY_FORBIDDEN`). `userId` and `name` are only returned when the person is a member of the active workspace (otherwise only the `email` sent is echoed). 409 `VALIDATOR_OTHER_WORKSPACE` when that person cannot be assigned as a validator of this workspace (the message is intentionally generic). To remove a validator, change their access with `PUT /staff/{id}/access` or revoke it with `DELETE /staff/{id}`. Rate limited: 10 per 10 minutes per API key (429 `RATE_LIMITED` with `Retry-After`).
  */
 export const postEventsIdValidators = <ThrowOnError extends boolean = false>(
 	options: Options<PostEventsIdValidatorsData, ThrowOnError>,
@@ -2352,7 +2355,7 @@ export const getStaffId = <ThrowOnError extends boolean = false>(
  * Change a staff user's role
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * An `ADMIN` can only assign `STAFF` or `VIEWER`, and only to users whose home workspace is the active one (otherwise 404). Only a `SUPER_ADMIN` can change the role of a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of the organization that owns the workspace (403 `TARGET_ROLE_FORBIDDEN`). A caller limited to some sections gets 403 `SECTION_FORBIDDEN` if the user would end up with sections the caller does not have, and a caller whose own access has an end date gets 403 `EXPIRY_FORBIDDEN` if the user's access lasts longer.
+ * The platform roles `SUPER_ADMIN` and `MINCULTURA` cannot be assigned through the API, not even with a `SUPER_ADMIN` key (422). The change is recorded in the workspace history. An `ADMIN` can only assign `STAFF` or `VIEWER`, and only to users whose home workspace is the active one (otherwise 404). Only a `SUPER_ADMIN` can change the role of a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of the organization that owns the workspace (403 `TARGET_ROLE_FORBIDDEN`). A caller limited to some sections gets 403 `SECTION_FORBIDDEN` if the user would end up with sections the caller does not have, and a caller whose own access has an end date gets 403 `EXPIRY_FORBIDDEN` if the user's access lasts longer.
  */
 export const patchStaffIdRole = <ThrowOnError extends boolean = false>(
 	options: Options<PatchStaffIdRoleData, ThrowOnError>,
@@ -2411,10 +2414,39 @@ export const postStaffIdResendInvite = <ThrowOnError extends boolean = false>(
 };
 
 /**
+ * Get a staff member's access in this workspace
+ * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ *
+ * What `PUT /staff/{id}/access` would replace, in the shape it takes: read it, change what you need and send everything back with `revision`, so that nothing changed in between is lost. Same authorization as the `PUT`: 404 when the person is not manageable from the active workspace (an `ADMIN` only sees users whose home workspace is the active one), 403 `TARGET_ROLE_FORBIDDEN` for administrators unless the caller is a `SUPER_ADMIN`, 409 `SELF_ACCESS` for the caller's own access. Keys restricted by `event_scope` get 403. A `read` key is enough.
+ */
+export const getStaffIdAccess = <ThrowOnError extends boolean = false>(
+	options: Options<GetStaffIdAccessData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).get<
+		GetStaffIdAccessResponse,
+		GetStaffIdAccessError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				name: "Authorization",
+				type: "apiKey",
+			},
+			{
+				name: "x-api-key",
+				type: "apiKey",
+			},
+		],
+		url: "/staff/{id}/access",
+		...options,
+	});
+};
+
+/**
  * Replace a staff member's access in this workspace
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
  *
- * DESTRUCTIVE (full replace): sets what the user can do in the active workspace and removes whatever is not in the body. `accessType`: `admin` (role `ADMIN`, everything; only a `SUPER_ADMIN` can grant it, otherwise 403 `ADMIN_REQUIRES_SUPER_ADMIN`), `validador` (role `STAFF`, ticket validation only; `validatorEventIds` limits which events, empty = all events of the workspace), `personalizado` (role `STAFF`, only the listed `sections`; including `validar` also enables validation, limited by `validatorEventIds`) or `lectura` (role `VIEWER`, read-only statistics of `viewerEventIds`). `expiresAt` (`YYYY-MM-DD`, end of that day in the workspace timezone; null = permanent). `expiresAt` in the past is rejected (422). Event ids must belong to the workspace (422 `INVALID_EVENTS`). Nobody can change their own access (409 `SELF_ACCESS`). Only a `SUPER_ADMIN` can change the access of a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of the organization that owns the workspace (403 `TARGET_ROLE_FORBIDDEN`). A caller limited to some sections can only grant those (403 `SECTION_FORBIDDEN`); that rules out `lectura`, which has no section limit. A caller whose own access has an end date must send an `expiresAt` on or before it (403 `EXPIRY_FORBIDDEN`). 409 `VALIDATOR_OTHER_WORKSPACE` when the access enables ticket validation and the user cannot be assigned as a validator of this workspace (nothing is written). An `ADMIN` can only target users whose home workspace is the active one (otherwise 404). Note: the role is the user's global role. Keys restricted by `event_scope` get 403.
+ * DESTRUCTIVE (full replace): sets what the user can do in the active workspace and removes whatever is not in the body. Read the current access first with `GET /staff/{id}/access` and send its `revision`: 409 `ACCESS_CHANGED` (nothing is written) if someone changed it in between. `accessType`: `admin` (role `ADMIN`, everything; only a `SUPER_ADMIN` can grant it, otherwise 403 `ADMIN_REQUIRES_SUPER_ADMIN`), `validador` (role `STAFF`, ticket validation only; `validatorEventIds` limits which events, empty = all events of the workspace), `personalizado` (role `STAFF`, only the listed `sections`; including `validar` also enables validation, limited by `validatorEventIds`) or `lectura` (role `VIEWER`, read-only statistics of `viewerEventIds`). `expiresAt` (`YYYY-MM-DD`, end of that day in the workspace timezone; null = permanent). `expiresAt` in the past is rejected (422). Event ids must belong to the workspace (422 `INVALID_EVENTS`). Nobody can change their own access (409 `SELF_ACCESS`). Only a `SUPER_ADMIN` can change the access of a user whose global role is `SUPER_ADMIN`, `ADMIN` or `MINCULTURA`, or who is an `OWNER`/`ADMIN` of the organization that owns the workspace (403 `TARGET_ROLE_FORBIDDEN`). A caller limited to some sections can only grant those (403 `SECTION_FORBIDDEN`); that rules out `lectura`, which has no section limit. A caller whose own access has an end date must send an `expiresAt` on or before it (403 `EXPIRY_FORBIDDEN`). 409 `VALIDATOR_OTHER_WORKSPACE` when the access enables ticket validation and the user cannot be assigned as a validator of this workspace (nothing is written). 409 `EMAIL_UNVERIFIED` when the person has not confirmed their email and has no active access in this workspace yet (nothing is written). An `ADMIN` can only target users whose home workspace is the active one (otherwise 404). Note: the role is the user's global role. Keys restricted by `event_scope` get 403.
  */
 export const putStaffIdAccess = <ThrowOnError extends boolean = false>(
 	options: Options<PutStaffIdAccessData, ThrowOnError>,
@@ -2712,11 +2744,15 @@ export const getReportsTimeseries = <ThrowOnError extends boolean = false>(
  * Financial statement per event date: gross, costs, and net payable
  * One row per event date (event_date) with the financial breakdown of its confirmed sales — gross collected, platform fee + VAT (IVA), face value, courtesy cost, payment gateway fee (actual for MercadoPago, rate-estimated for Wompi or Bold), 4x1000 tax, and net payable — plus the status of the associated settlement. If wompiSalesWithoutRate > 0, the gateway fee for some Wompi or Bold sales could not be estimated and the net amount is overstated.
  *
- * Identity: `net = facial − paymentFee − courtesyCost − gmf`, with `gmf = 0.004 × (facial − paymentFee − courtesyCost)`.
+ * Scope: only event dates owned by this workspace. Money received from an archived workspace is not included here; its settlements are in `GET /settlements`.
+ *
+ * Identity: `net = facial − paymentFee − courtesyCost − gmf`, with `gmf = 0.004 × max(0, facial − paymentFee − courtesyCost)`.
  *
  * Money: every amount is an integer number of COP pesos (no decimals). Each one is rounded to the nearest peso on its own, from the exact value, so `facial − paymentFee − courtesyCost − gmf` can differ from `net` by 1-2 pesos.
  *
  * Changed in 1.74.0 (courtesy tickets): `unitsSold`, `facial` and `platformFee` now cover paid sales only. Courtesies used to add their fixed fee + VAT to `platformFee` and the same amount as negative face value to `facial`, and their tickets to `unitsSold`; they now appear in the new fields `courtesyCost` and `unitsCourtesy`. `net` and `gmf` are unchanged.
+ *
+ * Changed in 1.99.2: `gmf` is 0 when its base is negative (it used to be negative), so `net` equals that base in those rows.
  *
  * `net` vs `settlementAmount`: `net` is a live ESTIMATE from the sales; `settlementAmount` is what the issued settlement actually pays and is the authoritative figure once it exists. They differ by more than rounding: the settlement uses a rate-based gateway fee (not the actual MercadoPago one), a fixed fee per transaction, withholding taxes (retefuente, ICA), the Ministry of Culture contribution, advances, other deductions and the charge for courtesy tickets, or is typed by FreeTicket.
  */
@@ -2745,7 +2781,7 @@ export const getReportsFinancials = <ThrowOnError extends boolean = false>(
 
 /**
  * Workspace settlements (payouts to the organizer)
- * Lists the settlements visible to the organization (SENT, AWAITING_PAYMENT, PAID) with their standard id, `kind` (EVENT or MEMBERSHIP), amount, event/event date (EVENT) or period/membership plan (MEMBERSHIP), and payment proofs. Membership settlements have no event, so an API key restricted to events (`event_scope`) never sees them. Download the files with `GET /settlements/{id}/document` (PDF) and `GET /settlements/{id}/proofs/{fileName}` (bank transfer proofs).
+ * Lists the settlements visible to the organization (SENT, AWAITING_PAYMENT, PAID) with their standard id, `kind` (EVENT or MEMBERSHIP), amount, event/event date (EVENT) or period/membership plan (MEMBERSHIP), and payment proofs. Settlements of an archived workspace are listed in the workspace that receives its money, not in the archived one. Membership settlements have no event, so an API key restricted to events (`event_scope`) never sees them. Download the files with `GET /settlements/{id}/document` (PDF) and `GET /settlements/{id}/proofs/{fileName}` (bank transfer proofs).
  */
 export const getSettlements = <ThrowOnError extends boolean = false>(
 	options?: Options<GetSettlementsData, ThrowOnError>,
@@ -2884,7 +2920,7 @@ export const getDiscounts = <ThrowOnError extends boolean = false>(
 
 /**
  * Create a discount code
- * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ * `code` is stored in upper case and without spaces, 40 characters at most. A `PERCENT` value must be between 1 and 100, and `endsAt` must be later than `startsAt`. Otherwise 422.
  */
 export const postDiscounts = <ThrowOnError extends boolean = false>(
 	options: Options<PostDiscountsData, ThrowOnError>,
@@ -2942,7 +2978,7 @@ export const deleteDiscountsId = <ThrowOnError extends boolean = false>(
 
 /**
  * Update a discount code
- * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header.
+ * The change is checked against the stored code: a `PERCENT` value must be between 1 and 100, and `endsAt` must be later than `startsAt` even when only one of them is sent. Otherwise 422.
  */
 export const patchDiscountsId = <ThrowOnError extends boolean = false>(
 	options: Options<PatchDiscountsIdData, ThrowOnError>,
@@ -4135,7 +4171,7 @@ export const postCustomerOrdersIdPayment = <
 
 /**
  * Charge with the MercadoPago Payment Brick token
- * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL (with a key, results are additionally scoped to the workspace pinned to it). Receives the token the Payment Brick produced on the landing page's domain and charges through the Orders API using the sale amount (never one sent by the client); `payer.email` travels in the body but is ignored — the payer is ALWAYS the sale's. `status` is `approved`, `pending` (normal, may require additional authentication from the bank) or `rejected` (business decline; the reason is in `message`) — all three are returned with 200. With `rejected`, `saleAlive` tells what happened to the purchase: `false` = it was cancelled and a new one must be started; `true` = this payment was declined but the purchase is still pending because another payment is in progress on it (do not start a new purchase: wait and check the order). Responds 409 with code `PAYMENT_UNAVAILABLE` if the reservation expired, the sale is no longer pending, a payment attempt is in flight with another gateway, the event only charges through Bold, or MercadoPago returned an error that cannot be classified as a decline. The sale must belong to the session's buyer (and, with a key, to the workspace pinned to it): anything else is 404. `{id}` accepts the sale id or its `reference`. Limited to 10 attempts per minute per buyer (429 with `Retry-After`).
+ * Requires the `X-Customer-Session` header. The enterprise service API key is OPTIONAL (with a key, results are additionally scoped to the workspace pinned to it). Receives the token the Payment Brick produced on the landing page's domain and charges through the Orders API using the sale amount (never one sent by the client); `payer.email` travels in the body but is ignored — the payer is ALWAYS the sale's. `status` is `approved`, `pending` (normal, may require additional authentication from the bank) or `rejected` (business decline; the reason is in `message`) — all three are returned with 200. With `rejected`, `saleAlive` tells what happened to the purchase: `false` = it was cancelled and a new one must be started; `true` = this payment was declined but the purchase is still pending because another payment is in progress on it (do not start a new purchase: wait and check the order). Repeating the call after a lost response is safe: a sale that is already paid returns `approved`, and one whose card payment is under review returns `pending`, without charging again. Responds 409 with code `PAYMENT_UNAVAILABLE` if the reservation expired, the sale was cancelled or refunded, a payment attempt is in flight with another gateway, the event only charges through Bold, or MercadoPago returned an error that cannot be classified as a decline. The sale must belong to the session's buyer (and, with a key, to the workspace pinned to it): anything else is 404. `{id}` accepts the sale id or its `reference`. Limited to 10 attempts per minute per buyer (429 with `Retry-After`).
  */
 export const postCustomerOrdersIdPaymentCard = <
 	ThrowOnError extends boolean = false,
@@ -6831,11 +6867,12 @@ export const getWebsite = <ThrowOnError extends boolean = false>(
 
 /**
  * Save the workspace website configuration
- * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same action as "Save" in the dashboard's Website editor. FULL replacement: every field is required; `null` clears an optional text. Read `GET /website` first and send everything back. Shared columns: `name`, `bio`, `instagramUrl`, `tiktokUrl` and `youtubeUrl` are the same workspace columns that `PATCH /organization/profile` edits (`artist.name`, `artist.bio`, `social.*`) — a PUT with `null` here wipes them there too. An empty `name` is not accepted, and unlike the profile it is NOT mirrored to the brand. The profile photo and cover are NOT edited here (see `PATCH /organization`). Publishes immediately: the unpublished draft of the dashboard editor (autosaved until "Publish changes") is neither read nor cleared, and the Spotify link, primary button and per-section titles/counts set from the dashboard are left as they are. Returns the saved configuration.
+ * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same action as "Save" in the dashboard's Website editor. FULL replacement: every field is required; `null` clears an optional text. Read `GET /website` first and send everything back. Social links take a handle, `@handle` or full URL and are stored as the full https URL. Shared columns: `name`, `bio`, `instagramUrl`, `tiktokUrl` and `youtubeUrl` are the same workspace columns that `PATCH /organization/profile` edits (`artist.name`, `artist.bio`, `social.*`) — a PUT with `null` here wipes them there too. An empty `name` is not accepted, and unlike the profile it is NOT mirrored to the brand. The profile photo and cover are NOT edited here (see `PATCH /organization`). Publishes immediately: the unpublished draft of the dashboard editor (autosaved until "Publish changes") is neither read nor cleared, and the Spotify link, primary button and per-section titles/counts set from the dashboard are left as they are. Returns the saved configuration.
  *
  * Errors (`error.code`):
  * - 403 `FEATURE_LOCKED`: the workspace plan does not include the custom landing.
  * - 400 `INVALID_SECTIONS`: `webSections` is malformed.
+ * - 400 `INVALID_SOCIAL_URL`: a social link is not from its network (unless it is the value already stored). Nothing is written.
  * - 403 `EVENT_SCOPE_FORBIDDEN`: the key is restricted to specific events.
  */
 export const putWebsite = <ThrowOnError extends boolean = false>(
@@ -6938,8 +6975,9 @@ export const getSite = <ThrowOnError extends boolean = false>(
  * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same action as "Save" in the dashboard's "Mi sitio" screen (`/dashboard/sitio`), with the same rules. Send `config` (SiteConfig v1, FULL replacement: read `GET /site` first), `identity` (partial) or both. Having a site is the entitlement: there is no extra plan check, as in the dashboard. A PAUSED site can be edited. The site is notified to refresh after each save. Returns the saved site.
  *
  * Errors (`error.code`):
+ * - 400 `INVALID_SOCIAL_URL`: a social link is not from its network (unless it is the value already stored). Nothing of that call is written, including `config`.
  * - 404 `NOT_FOUND`: the workspace has no site.
- * - 422 `UNPROCESSABLE_ENTITY`: invalid body (neither `config` nor `identity`, a non-https social link, a bio over 5000 characters, an invalid config).
+ * - 422 `UNPROCESSABLE_ENTITY`: invalid body (neither `config` nor `identity`, a bio over 5000 characters, an invalid config).
  * - 429 `RATE_LIMITED`: more than 30 saves per minute for this workspace (shared with the dashboard); wait `Retry-After`.
  * - 403 `EVENT_SCOPE_FORBIDDEN`: the key is restricted to specific events.
  */
@@ -7077,12 +7115,13 @@ export const getOrganizationProfile = <ThrowOnError extends boolean = false>(
 
 /**
  * Update the workspace profile
- * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same actions as the four cards of the dashboard's Profile screen, as optional sections: `artist` (name, slug, bio, type, country, timezone), `visual` (brand photo/cover, stored on the umbrella organization), `contact` and `social`. Partial: only the fields sent are written; absent fields keep their value and `null` clears an optional one. Sections are applied in order artist → visual → contact → social; if one fails, the earlier ones stay saved. Changing `artist.slug` changes the workspace's URLs. On the brand's home workspace, a slug that actually changed is also written as the public URL, in the same transaction; resending the current workspace slug leaves a divergent public URL untouched. Sending `artist.name` from the brand home, or changing the brand name, also sets the sole owner's account name (the menu) to that name, including when the account was created with a different one. With more than one owner, no account is renamed. `visual` and `artist.name` write organization-level columns (the brand photo/cover and the brand name mirror), so they additionally require the user to be OWNER/ADMIN of the umbrella organization — checked before ANY section is written (stricter than the dashboard, same rule as `PATCH /organization`). Returns the updated profile.
+ * Minimum role: `ADMIN`. Active workspace via the `X-Workspace-Id` header. Same actions as the four cards of the dashboard's Profile screen, as optional sections: `artist` (name, slug, bio, type, country, timezone), `visual` (brand photo/cover, stored on the umbrella organization), `contact` and `social`. Partial: only the fields sent are written; absent fields keep their value and `null` clears an optional one. Sections are applied in order artist → visual → contact → social; the errors below are answered before anything is written, so only an unexpected 500 can leave the earlier ones saved. Changing `artist.slug` changes the workspace's URLs. On the brand's home workspace, a slug that actually changed is also written as the public URL, in the same transaction; resending the current workspace slug leaves a divergent public URL untouched. Sending `artist.name` from the brand home, or changing the brand name, also sets the sole owner's account name (the menu) to that name, including when the account was created with a different one. With more than one owner, no account is renamed. `visual` and `artist.name` write organization-level columns (the brand photo/cover and the brand name mirror), so they additionally require the user to be OWNER/ADMIN of the umbrella organization — checked before ANY section is written (stricter than the dashboard, same rule as `PATCH /organization`). Returns the updated profile.
  *
  * Errors (`error.code`):
  * - 403 `ORG_ADMIN_REQUIRED`: `visual` or `artist.name` sent by a user who is not OWNER/ADMIN of the organization (nothing is written).
  * - 409 `SLUG_TAKEN`: `artist.slug` is used by another workspace, including deleted ones, or the public URL is already taken by another organization (nothing is written).
  * - 409 `ORG_NOT_INITIALIZED`: `visual` sent but the workspace has no umbrella organization (nothing is written).
+ * - 400 `INVALID_SOCIAL_URL`: a `social` value is not a handle or a URL of that network (nothing is written; the value already stored is accepted).
  * - 403 `ACCESS_EXPIRED`: the key owner's access to the workspace has expired or was revoked (nothing is written; reading the profile still works).
  * - 403 `EVENT_SCOPE_FORBIDDEN`: the key is restricted to specific events.
  */
