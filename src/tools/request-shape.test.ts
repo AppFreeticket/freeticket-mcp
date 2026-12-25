@@ -57,7 +57,10 @@ function setup() {
 		server as unknown as {
 			_registeredTools: Record<
 				string,
-				{ handler: (args: unknown, extra: unknown) => Promise<unknown> }
+				{
+					handler: (args: unknown, extra: unknown) => Promise<unknown>;
+					inputSchema?: { parse: (v: unknown) => unknown };
+				}
 			>;
 		}
 	)._registeredTools;
@@ -93,7 +96,7 @@ describe.each([
 			accessType: "validador",
 			validatorEventIds: ["ev_1"],
 			expiresAt: null,
-			revision: "rev_1",
+			revision: "r".repeat(64),
 		},
 		method: "PUT",
 		url: "https://api.test/api/v1/staff/user_9/access",
@@ -102,7 +105,7 @@ describe.each([
 			accessType: "validador",
 			validatorEventIds: ["ev_1"],
 			expiresAt: null,
-			revision: "rev_1",
+			revision: "r".repeat(64),
 		},
 	},
 	{
@@ -156,6 +159,30 @@ describe.each([
 		body: {
 			contact: { address: "Calle 10 # 5-20" },
 			social: { instagramUrl: "@boom", tiktokUrl: null },
+		},
+	},
+	{
+		tool: "organization_profile_update",
+		args: { contact: { address: null } },
+		method: "PATCH",
+		url: "https://api.test/api/v1/organization/profile",
+		body: { contact: { address: null } },
+	},
+	{
+		tool: "discounts_create",
+		args: {
+			code: "GIRA",
+			type: "FIXED",
+			value: 5000,
+			maxUsesPerCustomer: null,
+		},
+		method: "POST",
+		url: "https://api.test/api/v1/discounts",
+		body: {
+			code: "GIRA",
+			type: "FIXED",
+			value: 5000,
+			maxUsesPerCustomer: null,
 		},
 	},
 	{
@@ -288,7 +315,10 @@ describe.each([
 	it(`sends ${method} to the resolved path with the expected body`, async () => {
 		const { calls, tools } = setup();
 		expect(tools[tool], `missing tool ${tool}`).toBeDefined();
-		const result = (await tools[tool].handler(args, {})) as {
+		// As the SDK does: the handler only ever sees what the schema lets through.
+		const schema = tools[tool].inputSchema;
+		const parsed = schema ? schema.parse(args) : args;
+		const result = (await tools[tool].handler(parsed, {})) as {
 			isError?: boolean;
 		};
 		expect(result.isError).toBeUndefined();
@@ -688,8 +718,17 @@ describe("contract 1.93-1.99 inputs", () => {
 	});
 	it("organization_profile_update takes handles, URLs and null, not empty text", () => {
 		const ok = schemaOf("organization_profile_update");
-		for (const v of ["boom", "@boom", "https://instagram.com/boom", null])
-			expect(ok({ social: { instagramUrl: v } })).toBe(true);
+		for (const [network, value] of [
+			["instagramUrl", "@boom"],
+			["facebookUrl", "boom"],
+			["twitterUrl", "@boom"],
+			["youtubeUrl", "@boom"],
+			["tiktokUrl", "boom"],
+			// Spotify has no handles: a bare value is the 22-character artist id.
+			["spotifyUrl", "4Z8W4fKeB5YxbusRsdQVPb"],
+		])
+			for (const v of [value, "https://example.com/boom", null])
+				expect(ok({ social: { [network as string]: v } }), network).toBe(true);
 		expect(ok({ social: { instagramUrl: "" } })).toBe(false);
 		expect(ok({ contact: { address: "a".repeat(201) } })).toBe(false);
 	});
@@ -700,6 +739,8 @@ describe("contract 1.93-1.99 inputs", () => {
 		expect(ok({ ...base, code: "a".repeat(41) })).toBe(false);
 		expect(ok({ ...base, eventIds: Array(201).fill("ev") })).toBe(false);
 		expect(ok({ ...base, maxUsesPerCustomer: 0 })).toBe(false);
+		expect(ok({ ...base, maxUses: 0 })).toBe(false);
+		expect(schemaOf("discounts_update")({ id: "d", maxUses: 0 })).toBe(false);
 	});
 	it("staff_access_set: revision is optional", () => {
 		const ok = schemaOf("staff_access_set");

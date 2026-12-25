@@ -119,8 +119,9 @@ const CONFIRM = " ⚠️ Irreversible: confirm with the human before running it.
 
 /** Shared by the ticket type writes. */
 const CAPACITY =
-	"Tickets for sale. On a seated event, at most the seats of its " +
-	"`seatsioCategoryKey`";
+	"Tickets for sale. On a seated event keep it within the seats of its " +
+	"category: it is only adjusted when a new `seatsioCategoryKey` is " +
+	"assigned with nothing sold";
 
 /** Shared by the ticket type writes (contract 1.95). */
 const SEAT_CATEGORY =
@@ -714,6 +715,20 @@ export function registerB2bWriteTools(
 	// ── Comercial ────────────────────────────────────────────────────────────
 	const discountIds = z.array(z.string().min(1)).max(200).optional();
 	const discountLimits = {
+		maxUses: z
+			.number()
+			.int()
+			.positive()
+			.nullish()
+			.describe("Total uses; null = no cap"),
+		startsAt: z
+			.string()
+			.nullish()
+			.describe("Valid from, UTC with `Z` (2026-12-31T05:00:00Z)"),
+		endsAt: z
+			.string()
+			.nullish()
+			.describe("Valid until, UTC with `Z`, like `startsAt`"),
 		maxUsesPerCustomer: z
 			.number()
 			.int()
@@ -751,9 +766,6 @@ export function registerB2bWriteTools(
 				"Limit to these ticket types, at least one per event and date",
 			),
 			...discountLimits,
-			maxUses: z.number().int().nullish().describe("Max uses"),
-			startsAt: z.string().nullish().describe("Valid from (ISO 8601)"),
-			endsAt: z.string().nullish().describe("Valid until (ISO 8601)"),
 		},
 		write("discounts_create", { destructive: false }),
 		async (body) => run(postDiscounts({ body, client })),
@@ -769,10 +781,7 @@ export function registerB2bWriteTools(
 			id: z.string().describe("Coupon id"),
 			active: z.boolean().optional(),
 			value: z.number().optional(),
-			maxUses: z.number().int().nullish(),
 			...discountLimits,
-			startsAt: z.string().nullish(),
-			endsAt: z.string().nullish(),
 		},
 		write("discounts_update", { destructive: true }),
 		async ({ id, ...body }) =>
@@ -2143,7 +2152,11 @@ export function registerB2bWriteTools(
 					tiktokUrl: socialLink,
 				})
 				.optional()
-				.describe("Handle, `@handle` or URL of that network"),
+				.describe(
+					"Handle, `@handle` or URL of that network. Spotify has no handles: " +
+						"send its URL, `artist/<id>`, `spotify:artist:<id>` or the " +
+						"22-character artist id",
+				),
 		},
 		write("organization_profile_update", {
 			destructive: true,
@@ -2499,7 +2512,9 @@ export function registerB2bWriteTools(
 			"(PUT /staff/{id}/access): whatever the body leaves out is removed. " +
 			"Read `staff_access_get` first and send back everything that must " +
 			"stay, plus its `revision`: 409 `ACCESS_CHANGED` (nothing is written) " +
-			"if someone changed it in between. " +
+			"if someone changed it in between. Leaving a field out can also WIDEN " +
+			"the access: without `validatorEventIds` they validate every event, and " +
+			"without `expiresAt` the access becomes permanent. " +
 			"`accessType`: `admin` (everything; only a SUPER_ADMIN grants it), " +
 			"`validador` (ticket validation only, limited to `validatorEventIds`, " +
 			"empty = every event), `personalizado` (only the listed `sections`; " +
@@ -2534,7 +2549,7 @@ export function registerB2bWriteTools(
 				.array(z.string().min(1).max(64))
 				.max(200)
 				.optional()
-				.describe("Events it can validate (empty = all)"),
+				.describe("Events it can validate (empty or omitted = all)"),
 			viewerEventIds: z
 				.array(z.string().min(1).max(64))
 				.max(200)
@@ -2545,7 +2560,9 @@ export function registerB2bWriteTools(
 				.regex(/^\d{4}-\d{2}-\d{2}$/)
 				.nullable()
 				.optional()
-				.describe("Last day of access (YYYY-MM-DD), null = permanent"),
+				.describe(
+					"Last day of access (YYYY-MM-DD); null or omitted = permanent",
+				),
 			revision: z
 				.string()
 				.min(1)

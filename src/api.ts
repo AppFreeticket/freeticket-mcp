@@ -466,7 +466,7 @@ export const CODE_HINTS: Record<string, string> = {
 	ACCESS_CHANGED:
 		"Nothing was written: someone changed this access after you read it. Read `staff_access_get` again, redo the change on top of it and send the new `revision`.",
 	INVALID_SOCIAL_URL:
-		"Send the handle, `@handle` or a URL of that same network. Nothing was written.",
+		"Nothing was written. Send the handle, `@handle` or a URL of that same network; Spotify has no handles: its URL, `artist/<id>` or the 22-character artist id.",
 	ALREADY_HAS_ACCESS:
 		"This user already belongs to a workspace: an administrator of the other one has to add them there.",
 	SLUG_TAKEN: "That slug is already in use. Choose another one.",

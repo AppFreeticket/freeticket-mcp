@@ -58,6 +58,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
   answers 422 to both.
 - Social links in `organization_profile_update`, `site_put` and `website_put`
   take a handle, `@handle` or URL of that network (400 `INVALID_SOCIAL_URL`).
+  Spotify has no handles: its URL or artist id.
+- `discounts_create` / `discounts_update`: `maxUses` must be above 0, and the
+  dates say they need UTC with `Z`.
 - `admin_workspaces` and `admin_users` list the values of `status` and `role`
   instead of taking free text.
 

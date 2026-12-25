@@ -584,6 +584,15 @@ describe("hints by error.code", () => {
 		expect(hintOf(403, "toString")).toContain("Forbidden");
 	});
 
+	it("ACCESS_CHANGED and INVALID_SOCIAL_URL say what to do next", () => {
+		const changed = hintOf(409, "ACCESS_CHANGED");
+		expect(changed).toContain("staff_access_get");
+		expect(changed).toContain("revision");
+		const social = hintOf(400, "INVALID_SOCIAL_URL");
+		expect(social).toContain("@handle");
+		expect(social).toContain("Spotify has no handles");
+	});
+
 	it("only knows codes the contract has", () => {
 		const contract = readFileSync("openapi.json", "utf8");
 		const missing = Object.keys(CODE_HINTS).filter(
