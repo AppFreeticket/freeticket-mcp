@@ -840,6 +840,17 @@ export type AdminSettlementConfirmInput = {
 	confirm: true;
 };
 
+export type AdminSettlementDeleteInput = {
+	/**
+	 * Obligatorio y literal `true`: sin él, 422 `CONFIRMATION_REQUIRED`.
+	 */
+	confirm: true;
+	/**
+	 * Por qué se elimina. Queda en el registro.
+	 */
+	reason?: string;
+};
+
 export type AdminSettlementMarkPaidInput = {
 	/**
 	 * Obligatorio y literal `true`: sin él, 422 `CONFIRMATION_REQUIRED`.
@@ -3090,7 +3101,7 @@ export type PostSettlementsFilesResponse =
 	PostSettlementsFilesResponses[keyof PostSettlementsFilesResponses];
 
 export type DeleteSettlementsIdData = {
-	body: AdminSettlementConfirmInput;
+	body: AdminSettlementDeleteInput;
 	path: {
 		id: string;
 	};

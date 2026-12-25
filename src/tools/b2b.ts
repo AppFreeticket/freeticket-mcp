@@ -65,6 +65,7 @@ import {
 	getSite,
 	getStaff,
 	getStaffId,
+	getStaffIdAccess,
 	getTicketsTicketCodeAccess,
 	getTicketTemplates,
 	getTicketTypes,
@@ -437,8 +438,9 @@ export function registerB2bTools(
 		"discounts_list",
 		"Lists discount coupons buyers can enter at checkout, with code, type " +
 			"(PERCENT or FIXED), value, uses and validity window (GET /discounts). " +
-			"Filters: `event` (coupons limited to one event) and `active` " +
-			`(true or false).${ACROSS}`,
+			"Filters: `event` (coupons limited to that event, alone or with " +
+			"others) and `active` (true or false). `eventId: null` means every " +
+			`event only if \`eventIds\` is empty.${ACROSS}`,
 		{
 			event: z.string().optional().describe("Filter by event"),
 			active: z
@@ -492,6 +494,22 @@ export function registerB2bTools(
 		{ id: z.string().describe("Member id") },
 		read("staff_get"),
 		async ({ id }) => run(getStaffId({ path: { id }, client })),
+	);
+	server.tool(
+		"staff_access_get",
+		"What one staff member can do in the active workspace: access type, " +
+			"sections, events they validate or view, and expiry " +
+			"(GET /staff/{id}/access). Read it before `staff_access_set`, which " +
+			"replaces all of it, and send its `revision` there. `accessType: null` " +
+			"= no type describes this access, so setting any would change what " +
+			"they can do: ask the user. `expiresAt` can be in the past (expired; " +
+			"the set rejects that date). `accessEndsAt` is the exact end: sending " +
+			"`expiresAt` back extends it to the end of that day. `validatorDateIds` " +
+			"is read-only. Requires ADMIN. 409 `SELF_ACCESS` for your own access; " +
+			"403 `TARGET_ROLE_FORBIDDEN` for administrators unless SUPER_ADMIN.",
+		{ id: z.string().describe("Staff member (user) id") },
+		read("staff_access_get"),
+		async ({ id }) => run(getStaffIdAccess({ path: { id }, client })),
 	);
 	uiTool(
 		server,

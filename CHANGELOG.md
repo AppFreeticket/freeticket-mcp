@@ -5,7 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-24
+
 ### Added
+- `staff_access_get` (`GET /staff/{id}/access`): the member's current access,
+  to read before `staff_access_set`. That tool takes its `revision` and answers
+  409 `ACCESS_CHANGED`, writing nothing, if the access changed in between.
+- `discounts_create`: `eventIds`, `eventDateIds`, `ticketTypeIds`,
+  `maxUsesPerCustomer` and `untilEventStart`; `discounts_update`: the last two.
+  The descriptions list what the API answers 422 to.
+- `organization_profile_update`: `contact.address`, the public street address.
 - Client telemetry. Every call to free-admin carries `X-FT-Client: mcp`,
   `X-FT-Client-Name` / `X-FT-Client-Version` (the MCP client's `clientInfo`),
   `X-FT-Server-Version` and `X-FT-Transport` (`http` | `stdio`). The hosted
@@ -39,28 +48,37 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
   `destructiveHint: true` (OpenAI review 6.3 flagged `content_posts_update`):
   the `*_update` tools, `organization_*_update`, `admin_feature_flags_set`,
   `content_series_set_published` and `content_videos_set_series`.
-- Contracts synced: `/api/v1` 1.63.0 → 1.92.0, `/api/admin` 1.9.0 → 1.11.0,
+- Contracts synced: `/api/v1` 1.63.0 → 1.99.2, `/api/admin` 1.9.0 → 1.12.0,
   `/api/public` 0.11.1 → 0.13.1; clients regenerated.
 - Report descriptions: paid tickets and courtesies are counted apart
   (`courtesyTickets`, `ticketsIssued`; `unitsCourtesy` and `courtesyCost` in
   `reports_financials`), `net` is an estimate, and `reports_by_event` /
   `reports_timeseries` need UTC instants with `Z`.
-- `staff_update_role` no longer offers `SUPER_ADMIN`.
+- `staff_update_role` no longer offers `SUPER_ADMIN` or `MINCULTURA`: the API
+  answers 422 to both.
+- Social links in `organization_profile_update`, `site_put` and `website_put`
+  take a handle, `@handle` or URL of that network (400 `INVALID_SOCIAL_URL`).
+  Spotify has no handles: its URL or artist id.
+- `discounts_create` / `discounts_update`: `maxUses` must be above 0, and the
+  dates say they need UTC with `Z`.
 - `admin_workspaces` and `admin_users` list the values of `status` and `role`
   instead of taking free text.
 
 ### Fixed
 - `staff_access_set` accepts the `ventas` section. The tool replaces the whole
-  access, so without it a member with sales access lost it. The description
-  asks for the member's current access first.
+  access, so without it a member with sales access lost it.
+- `organization_profile_update` said a failure kept the earlier sections saved:
+  its errors are answered before anything is written.
+- `discounts_list`: `event` also matches coupons limited to several events, and
+  `eventId: null` means every event only if `eventIds` is empty.
 - `sales_create` said a complimentary ticket had no charge: the attendee pays
   0, but the organizer is charged the courtesy fee (`serviceFee` + `iva`).
 - `sales_tickets` returns `voidedAt` and `reports_export_attendees` returns
   `ticketKind` in the trimmed view.
 - `public_orders_get` promised a ticket code that the API never returns there.
 - `webhooks_*` say that deliveries are paused platform-wide.
-- `ticket_types_create` / `ticket_types_update`: on a seated event the seat map
-  zone decides the capacity.
+- `ticket_types_create` / `ticket_types_update`: how `seatsioCategoryKey` caps
+  `capacity`, and the `SEAT_MAP_UNREADABLE` warning.
 - `admin_users_update` accepts the `MERCH_MANAGER` role.
 
 ### Removed
