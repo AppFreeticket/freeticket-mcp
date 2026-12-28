@@ -103,13 +103,13 @@ claude mcp add --scope user --transport http freeticket-admin \
   superadmin account can approve, and each request checks that it still is one.
 - It lists `admin_*` and nothing else, except `admin_impersonate` and
   `admin_impersonate_stop`, which are stdio only: the first returns a token that
-  would stay in the chat. `/mcp` and `/mcp/public` never list `admin_*`.
+  would stay in the chat. `admin_users_update` only bans and unbans there:
+  changing a role is stdio only too. `/mcp` and `/mcp/public` never list `admin_*`.
 - It takes only the token of that sign-in: a pasted `ft_admin_` token or an API
   key is a 401.
 
 **Automation (CI, scripts): `FT_ADMIN_TOKEN` over stdio.** A platform service
-token, created in the Maestro under **MCP**
-(`https://admin.appfreeticket.com/dashboard/master/mcp`) and shown only once. It
+token, created with the CLI (`ft admin tokens create`) and shown only once. It
 belongs to a superadmin account and stops working if that account stops being
 one.
 
@@ -349,7 +349,7 @@ members-only).
 |---|---|
 | Session / audit | `admin_whoami` · `admin_audit_log` · `admin_tokens` |
 | Workspaces | `admin_workspaces` · `admin_workspaces_get` · `admin_workspaces_create` · `admin_workspaces_update` (includes `webTemplate` / `customDomain`) · `admin_workspaces_plan_get` · `admin_workspaces_assign_plan` · `admin_workspaces_suspend` · `admin_workspaces_restore` · `admin_workspaces_delete` |
-| Users | `admin_users` · `admin_users_get` · `admin_users_update` · `admin_impersonate` · `admin_impersonate_stop` (both stdio only) |
+| Users | `admin_users` · `admin_users_get` · `admin_users_update` (`role` is stdio only) · `admin_impersonate` · `admin_impersonate_stop` (both stdio only) |
 | Platform plans | `admin_platform_plans_list` · `admin_platform_plans_get` · `admin_platform_plans_create` · `admin_platform_plans_update` |
 | Feature flags | `admin_feature_flags_list` · `admin_feature_flags_set` |
 | CRM master (reads only) | `admin_crm_campaigns` · `admin_crm_campaigns_get` · `admin_crm_audience_preview` (counts, sends nothing) · `admin_crm_quota` · `admin_crm_options` · `admin_crm_events` · `admin_crm_event_dates` · `admin_crm_organizations` · `admin_crm_suppressions` (masked emails) |

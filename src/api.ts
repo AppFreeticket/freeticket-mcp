@@ -531,7 +531,7 @@ export function recoveryHint(
 	if (status === 401)
 		return {
 			retryable: false,
-			hint: "Invalid or expired credential. Authenticate again (`ft login`, or reconnect the MCP server to repeat the login) or check FT_API_KEY. For admin_* tools check FT_ADMIN_TOKEN: replace a revoked or expired one with a new token. Retrying as-is will not help.",
+			hint: "Invalid or expired credential. Authenticate again (`ft login`, or reconnect the MCP server to repeat the login) or check FT_API_KEY. For admin_* tools: on the hosted connector, reconnect it and sign in again; over stdio, check FT_ADMIN_TOKEN and replace a revoked or expired one (`ft admin tokens create`). Retrying as-is will not help.",
 		};
 	if (status === 403) {
 		const ws =

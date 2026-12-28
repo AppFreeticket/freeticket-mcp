@@ -54,8 +54,8 @@ export interface BuildOptions {
 	 */
 	listProtected?: boolean;
 	/**
-	 * /mcp/admin: admin_* tools and nothing else (minus impersonation, whose
-	 * result carries a token), with their own instructions.
+	 * /mcp/admin: admin_* tools and nothing else (minus impersonation and role
+	 * changes), with their own instructions.
 	 * Over stdio they come on top of the other layers instead.
 	 */
 	adminOnly?: boolean;
@@ -104,7 +104,7 @@ export const ADMIN_INSTRUCTIONS = [
 	"- Find ids with the list tools first (admin_workspaces, admin_users with q); never guess one.",
 	"- Writes affect real customers and are audited. Before a write that is destructive, suspends or changes a plan or a flag, say exactly what will change and wait for the person's yes.",
 	"- Turning an automation on or resuming all of them sends real messages: run admin_automations_flows_simulate, show its figures and the texts, and send confirm: true only after the person's yes. Never add it on your own.",
-	"- Impersonating users is not available on this connection.",
+	"- Impersonating users and changing their role are not available on this connection.",
 	"- Amounts are Colombian pesos (COP), integers with no decimals.",
 	"- Cursor pagination: limit (1-100) and cursor; follow page.nextCursor while page.hasMore is true.",
 	"- Responses are compact JSON with a size cap. A list that does not fit arrives cut with truncated: { shown, total, field, hint }: follow its hint to continue without skipping rows.",
@@ -156,7 +156,7 @@ export function buildServer(creds: Creds, opts: BuildOptions = {}): McpServer {
 	}
 	if (creds.adminToken || creds.adminSession) {
 		const admin = makeAdminClient(creds);
-		registerAdminTools(tools, admin, { impersonation: !opts.adminOnly });
+		registerAdminTools(tools, admin, { elevation: !opts.adminOnly });
 		registerAdminAutomationTools(tools, admin);
 	}
 	return server;

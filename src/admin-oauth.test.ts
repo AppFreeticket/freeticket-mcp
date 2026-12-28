@@ -16,7 +16,12 @@ const CHALLENGE = `Bearer resource_metadata="${PUBLIC}${METADATA}"`;
 /** With a Bearer that was refused (RFC 6750). */
 const REJECTED = `Bearer error="invalid_token", resource_metadata="${PUBLIC}${METADATA}"`;
 
-type Seen = { url: string; authorization?: string; cookie?: string };
+type Seen = {
+	url: string;
+	body: string;
+	authorization?: string;
+	cookie?: string;
+};
 let api: Server;
 let mcp: Server;
 let base: string;
@@ -50,9 +55,11 @@ beforeEach(async () => {
 		status: 200,
 		body: JSON.stringify({ data: { userId: "u1", role: "SUPER_ADMIN" } }),
 	};
-	api = createServer((req, res) => {
+	api = createServer(async (req, res) => {
+		let body = "";
+		for await (const chunk of req) body += chunk;
 		const { authorization, cookie } = req.headers;
-		seen.push({ url: req.url ?? "", authorization, cookie });
+		seen.push({ url: req.url ?? "", body, authorization, cookie });
 		const ok = authorization === `Bearer ${VALID}`;
 		res.writeHead(ok ? me.status : 401, {
 			"content-type": "application/json",
@@ -150,7 +157,8 @@ describe("/mcp/admin credentials", () => {
 	it.each([
 		["a PAT", () => "ft_admin_pasted"],
 		["an API key", () => "ft_live_key"],
-		["a refresh token of free-admin", () => "ft_mcpr_x"],
+		["a refresh token of free-admin", () => "ft_mcr_x"],
+		["an authorization code of free-admin", () => "ft_mcc_x"],
 		[
 			"a token of /mcp",
 			() =>
@@ -305,6 +313,45 @@ describe("/mcp/admin signed in", () => {
 		});
 		expect(await r.text()).toContain("not found");
 		expect(seen.map((s) => s.url)).toEqual(["/api/admin/me"]);
+	});
+
+	it("admin_users_update cannot change a role; stdio still can", async () => {
+		type Tool = { name: string; inputSchema: { properties: object } };
+		const { tools } = (
+			(await (await rpc("tools/list", VALID)).json()) as {
+				result: { tools: Tool[] };
+			}
+		).result;
+		const tool = tools.find((t) => t.name === "admin_users_update");
+		expect(Object.keys(tool?.inputSchema.properties ?? {}).sort()).toEqual([
+			"banned",
+			"id",
+		]);
+		const update = (args: object) =>
+			rpc("tools/call", VALID, "/mcp/admin", {
+				name: "admin_users_update",
+				arguments: { id: "u2", role: "SUPER_ADMIN", ...args },
+			});
+		// Only a role: refused here, nothing is written.
+		seen = [];
+		expect(await (await update({})).text()).toContain('"isError":true');
+		expect(seen.map((s) => s.url)).toEqual(["/api/admin/me"]);
+		// Along with a ban: the role is dropped.
+		seen = [];
+		await update({ banned: true });
+		expect(seen[1]).toMatchObject({ url: "/api/admin/users/u2" });
+		expect(JSON.parse(seen[1].body)).toEqual({ banned: true });
+
+		const stdio = buildServer({ apiUrl: "http://x", adminToken: "t" });
+		const { inputSchema } = (
+			stdio as unknown as {
+				_registeredTools: Record<
+					string,
+					{ inputSchema: { shape: Record<string, unknown> } }
+				>;
+			}
+		)._registeredTools.admin_users_update;
+		expect(Object.keys(inputSchema.shape)).toContain("role");
 	});
 
 	it("a body that is not JSON is a 400 parse error", async () => {

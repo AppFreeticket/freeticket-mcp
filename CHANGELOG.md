@@ -19,6 +19,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
   503, so the client retries instead of signing out.
 - `admin_impersonate` and `admin_impersonate_stop` are left out of `/mcp/admin`:
   the first returns a token that would stay in the chat. Stdio keeps both.
+- `admin_users_update` on `/mcp/admin` only bans and unbans: it has no `role`, so
+  a connection cannot make anybody a superadmin. Stdio keeps `role`.
 
 ### Fixed
 - CI still formatted the generated clients with Biome, which is no longer
