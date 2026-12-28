@@ -38,7 +38,7 @@ const UNDECLARED: Record<string, string> = {
 /** Enum parameters that exist only in the MCP. */
 const MCP_ONLY = ["workspace"];
 
-// biome-ignore lint/suspicious/noExplicitAny: raw JSON Schema / OpenAPI
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw JSON Schema / OpenAPI
 type Json = any;
 /** Parameter path (`items[].kind`) → its values; empty = any value. */
 type Values = Map<string, Set<unknown>>;

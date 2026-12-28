@@ -63,7 +63,7 @@ function stubRes() {
 		},
 		on: () => res,
 	};
-	// biome-ignore lint/suspicious/noExplicitAny: minimal ServerResponse stub.
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal ServerResponse stub.
 	return { res: res as any, out };
 }
 

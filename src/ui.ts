@@ -47,7 +47,7 @@ export function uiTool(
 	name: string,
 	description: string,
 	inputSchema: Record<string, unknown>,
-	// biome-ignore lint/suspicious/noExplicitAny: SDK signature, varies per tool.
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- SDK signature, varies per tool.
 	cb: (args: any) => Promise<any>,
 	// A GET with a server-side write (content_channels_list) passes its own.
 	annotations: ToolAnnotations = read(name),
@@ -56,7 +56,7 @@ export function uiTool(
 		name,
 		{
 			description,
-			// biome-ignore lint/suspicious/noExplicitAny: same — zod pins the shape.
+			// eslint-disable-next-line @typescript-eslint/no-explicit-any -- same — zod pins the shape.
 			inputSchema: inputSchema as any,
 			annotations,
 			_meta: UI_META,

@@ -1,0 +1,79 @@
+# Bun only tests, lints, type-checks and formats. pnpm installs, tsup builds and
+# the published server runs on Node.
+
+# DO NOT REMOVE: Bun loads `.env` on its own and Vitest did not. Without this the
+# tests would see real credentials.
+env = false
+
+[test]
+globals = "vitest"
+pathIgnorePatterns = ["**/node_modules/**", ".claude/**", "dist/**"]
+
+[fmt]
+useTabs = true
+# Same as Biome: sort inside each block, without separating groups.
+sortImports = { newlinesBetween = false, partitionByNewline = true }
+ignorePatterns = [
+  ".claude/", ".agents/", "*.md", "*.yml", "*.yaml", "*.toml", "*.html",
+  # Written as-is by scripts/sync-openapi.ts.
+  "openapi.json", "admin-openapi.json", "public-openapi.json",
+]
+
+[lint]
+# Warnings fail CI too: some rules Biome reported as errors are warnings here.
+maxWarnings = 0
+# The generated clients are formatted but not linted.
+ignorePatterns = [".claude/", ".agents/", "src/client/", "src/admin-client/", "src/public-client/"]
+
+# On top of the `bun lint` defaults, the ones Biome recommended.
+[lint.rules]
+# `bun check` covers this.
+"no-undef" = "off"
+# Flags `let x = null` before a try/catch.
+"no-useless-assignment" = "off"
+"no-fallthrough" = ["error", { allowEmptyCase = true }]
+
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-non-null-assertion" = "error"
+# `typeof import("x")` is used in the `vi.mock` factories.
+"@typescript-eslint/consistent-type-imports" = ["error", { disallowTypeAnnotations = false }]
+"@typescript-eslint/no-extraneous-class" = ["error", { allowEmpty = true, allowConstructorOnly = true }]
+"@typescript-eslint/no-useless-empty-export" = "error"
+"@typescript-eslint/prefer-function-type" = "error"
+"@typescript-eslint/prefer-literal-enum-member" = "error"
+"@typescript-eslint/adjacent-overload-signatures" = "error"
+
+"eqeqeq" = ["error", "always", { null = "ignore" }]
+"no-eval" = "error"
+"no-sequences" = "error"
+"no-self-compare" = "error"
+"no-label-var" = "error"
+"no-extra-label" = "error"
+"no-lone-blocks" = "error"
+"no-undef-init" = "error"
+"no-octal-escape" = "error"
+"no-inner-declarations" = "error"
+"no-constructor-return" = "error"
+"no-useless-constructor" = "error"
+"no-useless-rename" = "error"
+"no-unneeded-ternary" = "error"
+"no-template-curly-in-string" = "error"
+"array-callback-return" = "error"
+"default-case-last" = "error"
+"dot-notation" = "error"
+"prefer-arrow-callback" = ["error", { allowNamedFunctions = true }]
+"prefer-exponentiation-operator" = "error"
+"prefer-numeric-literals" = "error"
+"prefer-regex-literals" = "error"
+"no-restricted-globals" = [
+  "error",
+  { name = "isFinite", message = "Use Number.isFinite: the global one coerces its argument." },
+  { name = "isNaN", message = "Use Number.isNaN: the global one coerces its argument." },
+]
+"oxc/approx-constant" = "error"
+"unicorn/no-thenable" = "error"
+"unicorn/no-useless-switch-case" = "error"
+"unicorn/prefer-array-flat-map" = "error"
+"unicorn/prefer-array-index-of" = "error"
+"unicorn/prefer-date-now" = "error"
+"unicorn/prefer-node-protocol" = "error"
