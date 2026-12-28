@@ -52,8 +52,8 @@ const CRM_READ_ONLY =
 	"is not done from the MCP but with the CLI (`ft admin crm`) or the dashboard.";
 
 /**
- * Superadmin tools (/api/admin, cross-tenant). Registered only when
- * FT_ADMIN_TOKEN or FT_ADMIN_SESSION is set. Covers reads + writes (Wave C): workspaces, users,
+ * Superadmin tools (/api/admin, cross-tenant). Registered only with an admin
+ * credential (stdio, or OAuth on /mcp/admin). Covers reads + writes (Wave C): workspaces, users,
  * impersonation, platform plans and feature flags. From the master CRM only
  * the reads: the writes (`x-ft-mcp: { expose: false }` in the contract) send
  * real emails and WhatsApp messages to customers and are left out on purpose.
@@ -61,7 +61,17 @@ const CRM_READ_ONLY =
  * sending, marking them paid or attaching receipts moves organizers' money
  * and stays in the CLI (`ft admin settlements`).
  */
-export function registerAdminTools(server: McpServer, client: Client): void {
+export function registerAdminTools(
+	server: McpServer,
+	client: Client,
+	opts: {
+		/** false on /mcp/admin: nothing that gives an account more access than
+		 * the 1 h connection. No impersonation (its result carries a live token,
+		 * which would stay in the chat) and no `role` in admin_users_update. */
+		elevation?: boolean;
+	} = {},
+): void {
+	const elevation = opts.elevation !== false;
 	server.tool(
 		"admin_whoami",
 		"Identity of the superadmin in the active session (GET /api/admin/me).",
@@ -108,8 +118,7 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 			description:
 				"Platform service tokens (PATs): which headless credentials exist and " +
 				"when they were used (GET /api/admin/tokens). It never returns the " +
-				"secret. Minting and revoking is done in the Maestro (MCP) or with the " +
-				"CLI (`ft admin tokens`), " +
+				"secret. Minting and revoking is done with the CLI (`ft admin tokens`), " +
 				"not from here.",
 			inputSchema: {},
 			annotations: read("admin_tokens"),
@@ -252,47 +261,58 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 		read("admin_users_get"),
 		async ({ id }) => run(getUsersId({ path: { id }, client })),
 	);
+	const role = {
+		role: z
+			.enum([
+				"SUPER_ADMIN",
+				"ADMIN",
+				"STAFF",
+				"VIEWER",
+				"MINCULTURA",
+				"MERCH_MANAGER",
+			])
+			.optional(),
+	};
 	server.tool(
 		"admin_users_update",
-		"Updates a user's role or ban (PATCH /api/admin/users/{id}).",
+		elevation
+			? "Updates a user's role or ban (PATCH /api/admin/users/{id})."
+			: "Bans or unbans a user (PATCH /api/admin/users/{id}). Roles cannot be " +
+					"changed from this connection.",
 		{
 			id: z.string().describe("User id"),
-			role: z
-				.enum([
-					"SUPER_ADMIN",
-					"ADMIN",
-					"STAFF",
-					"VIEWER",
-					"MINCULTURA",
-					"MERCH_MANAGER",
-				])
-				.optional(),
-			banned: z.boolean().optional(),
+			// Without elevation the schema has no `role`, so one sent anyway is
+			// stripped before the handler. `banned` is then the only field left and
+			// becomes required: a call with only a role fails, writing nothing.
+			...(elevation ? role : ({} as typeof role)),
+			banned: elevation ? z.boolean().optional() : z.boolean(),
 		},
 		write("admin_users_update", { destructive: true }),
 		async ({ id, ...body }) =>
 			run(patchUsersId({ path: { id }, body, client })),
 	);
-	server.tool(
-		"admin_impersonate",
-		"Only issues a short-lived token (15 minutes) for a user or a workspace's " +
-			"owner; it does not open the dashboard or change this session " +
-			`(POST /api/admin/impersonate). The issue is audited.${CONFIRM}`,
-		{
-			targetUserId: z.string().optional().describe("User to impersonate"),
-			workspaceId: z.string().optional().describe("Context workspace"),
-		},
-		write("admin_impersonate", { destructive: true }),
-		async (body) => run(postImpersonate({ body, client })),
-	);
-	server.tool(
-		"admin_impersonate_stop",
-		"Records in the audit log that the impersonation ended " +
-			"(POST /api/admin/impersonate/stop). It does not revoke the token, which " +
-			"expires on its own.",
-		write("admin_impersonate_stop", { destructive: false }),
-		async () => run(postImpersonateStop({ client })),
-	);
+	if (elevation) {
+		server.tool(
+			"admin_impersonate",
+			"Only issues a short-lived token (15 minutes) for a user or a workspace's " +
+				"owner; it does not open the dashboard or change this session " +
+				`(POST /api/admin/impersonate). The issue is audited.${CONFIRM}`,
+			{
+				targetUserId: z.string().optional().describe("User to impersonate"),
+				workspaceId: z.string().optional().describe("Context workspace"),
+			},
+			write("admin_impersonate", { destructive: true }),
+			async (body) => run(postImpersonate({ body, client })),
+		);
+		server.tool(
+			"admin_impersonate_stop",
+			"Records in the audit log that the impersonation ended " +
+				"(POST /api/admin/impersonate/stop). It does not revoke the token, which " +
+				"expires on its own.",
+			write("admin_impersonate_stop", { destructive: false }),
+			async () => run(postImpersonateStop({ client })),
+		);
+	}
 
 	// ── Platform plans and feature flags ─────────────────────────────────────
 	uiTool(

@@ -24,7 +24,7 @@ jobs:
       # The generated clients are committed, formatted: they must be the ones the
       # committed contracts give.
       - run: pnpm generate
-      - run: pnpm exec biome check --write src/client src/admin-client src/public-client
+      - run: pnpm exec bun fmt src/client src/admin-client src/public-client
       - run: git diff --exit-code --stat
       - run: pnpm lint
       - run: pnpm typecheck

@@ -160,7 +160,8 @@ export interface SessionTelemetry {
  * reversible nor brute-forceable without the server secret. These ids do not
  * join with free-admin's own persons (accepted for now). Anonymous
  * sessions use the random id of their MCP session. Person profiles are off
- * for both (`$process_person_profile: false`).
+ * for both (`$process_person_profile: false`). On /mcp/admin the HMAC is of the
+ * admin's user id instead.
  */
 export function distinctIdFor(
 	apiKey: string | undefined,
@@ -276,7 +277,12 @@ export function captureSessionInitialized(
 	const properties = {
 		...baseProps(t),
 		protocol_version: sanitize(extra.protocolVersion, 32) ?? null,
-		layer: t.auth === "authenticated" ? "b2b" : "public",
+		layer:
+			extra.endpoint === "/mcp/admin"
+				? "admin"
+				: t.auth === "authenticated"
+					? "b2b"
+					: "public",
 		endpoint: extra.endpoint,
 		read_only: extra.readOnly,
 		customer_session: extra.customerSession,

@@ -54,6 +54,12 @@ export interface BuildOptions {
 	 */
 	listProtected?: boolean;
 	/**
+	 * /mcp/admin: admin_* tools and nothing else (minus impersonation and role
+	 * changes), with their own instructions.
+	 * Over stdio they come on top of the other layers instead.
+	 */
+	adminOnly?: boolean;
+	/**
 	 * Hosted HTTP only: emit `mcp_tool_called` for every tool call
 	 * (src/telemetry.ts). Absent over stdio and in tests → nothing is sent.
 	 */
@@ -70,7 +76,7 @@ export const INSTRUCTIONS = [
 	"- public_*: public catalog and checkout, no credential. They identify events by slug.",
 	"- No prefix (B2B): organizer operations with an API key: events, dates, ticket types, sales, tickets, memberships, reports, content. They identify resources by id.",
 	"- customer_*: a buyer's own data (tickets, profile, membership, addresses). Listed only when the connection carries the buyer session (header X-Customer-Session or FT_CUSTOMER_SESSION); it is never passed as an argument.",
-	"- admin_*: platform super-admin; only over stdio with FT_ADMIN_TOKEN or FT_ADMIN_SESSION, not on the hosted server.",
+	"- admin_*: platform super-admin; a separate hosted connection (/mcp/admin, signing in with the admin account), or stdio with FT_ADMIN_TOKEN.",
 	"",
 	"Usual order:",
 	"1. whoami to see the user, workspaces, active workspace and key scope (read or write).",
@@ -90,13 +96,28 @@ export const INSTRUCTIONS = [
 	"- Destructive tools (delete, cancel, ban) are confirmed with the user before running.",
 ].join("\n");
 
+/** The `initialize` guidance of /mcp/admin. Static, like INSTRUCTIONS. */
+export const ADMIN_INSTRUCTIONS = [
+	"FreeTicket internal MCP server for the platform team. Every tool is admin_* and acts across all workspaces, as the super-admin who signed in; admin_whoami says who that is.",
+	"",
+	"Rules:",
+	"- Find ids with the list tools first (admin_workspaces, admin_users with q); never guess one.",
+	"- Writes affect real customers and are audited. Before a write that is destructive, suspends or changes a plan or a flag, say exactly what will change and wait for the person's yes.",
+	"- Turning an automation on or resuming all of them sends real messages: run admin_automations_flows_simulate, show its figures and the texts, and send confirm: true only after the person's yes. Never add it on your own.",
+	"- Impersonating users and changing their role are not available on this connection.",
+	"- Amounts are Colombian pesos (COP), integers with no decimals.",
+	"- Cursor pagination: limit (1-100) and cursor; follow page.nextCursor while page.hasMore is true.",
+	"- Responses are compact JSON with a size cap. A list that does not fit arrives cut with truncated: { shown, total, field, hint }: follow its hint to continue without skipping rows.",
+	"- Errors carry error.code, status, retryable and a hint with the next step; if retryAfterSeconds is present, wait that long before retrying.",
+].join("\n");
+
 /**
  * Builds an isolated McpServer for one session. Every session carries its own
  * clients — there is no shared global state, so the same binary serves many
  * tenants over HTTP without crossing credentials.
  *
  * Layers by credential level:
- *  - public_* (B2C): ALWAYS — anonymous, needs no API key.
+ *  - public_* (B2C): always, except with `adminOnly` — needs no API key.
  *  - B2B: only when the session carries an `apiKey`.
  *  - customer_*: only when it carries a `customerSession` (a credential,
  *    never a tool argument).
@@ -106,7 +127,7 @@ export const INSTRUCTIONS = [
 export function buildServer(creds: Creds, opts: BuildOptions = {}): McpServer {
 	const server = new McpServer(
 		{ name: "freeticket", version: VERSION },
-		{ instructions: INSTRUCTIONS },
+		{ instructions: opts.adminOnly ? ADMIN_INSTRUCTIONS : INSTRUCTIONS },
 	);
 	const instrumented = opts.telemetry
 		? instrumentTools(server, opts.telemetry)
@@ -118,8 +139,9 @@ export function buildServer(creds: Creds, opts: BuildOptions = {}): McpServer {
 	// never asks for it.
 	registerUi(server);
 
-	// Public B2C: no credentials, always available.
-	registerPublicTools(tools, makePublicClient(creds.apiUrl, creds.client));
+	// Public B2C: no credentials.
+	if (!opts.adminOnly)
+		registerPublicTools(tools, makePublicClient(creds.apiUrl, creds.client));
 
 	if (creds.apiKey || opts.listProtected) {
 		const client = makeB2bClient(creds);
@@ -134,7 +156,7 @@ export function buildServer(creds: Creds, opts: BuildOptions = {}): McpServer {
 	}
 	if (creds.adminToken || creds.adminSession) {
 		const admin = makeAdminClient(creds);
-		registerAdminTools(tools, admin);
+		registerAdminTools(tools, admin, { elevation: !opts.adminOnly });
 		registerAdminAutomationTools(tools, admin);
 	}
 	return server;

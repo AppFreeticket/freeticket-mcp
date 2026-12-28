@@ -5,6 +5,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-28
+
+### Added
+- `POST /mcp/admin`: the `admin_*` tools on the hosted server, for the FreeTicket
+  team. Paste the URL in Claude and sign in with the admin account; no token to
+  copy. free-admin is the authorization server (its origin comes from
+  `FT_API_URL`), announced at
+  `/.well-known/oauth-protected-resource/mcp/admin`.
+- It takes only access tokens issued by free-admin (`ft_mcp_`), checked against
+  `GET /api/admin/me` on every request. Without a valid one everything is a 401,
+  `initialize` and `tools/list` included; if free-admin cannot answer it is a
+  503, so the client retries instead of signing out.
+- `admin_impersonate` and `admin_impersonate_stop` are left out of `/mcp/admin`:
+  the first returns a token that would stay in the chat. Stdio keeps both.
+- `admin_users_update` on `/mcp/admin` only bans and unbans: it has no `role`, so
+  a connection cannot make anybody a superadmin. Stdio keeps `role`.
+
+### Fixed
+- CI still formatted the generated clients with Biome, which is no longer
+  installed. It uses `bun fmt`, and the clients are committed in that format.
+
+### Changed
+- `FT_ADMIN_TOKEN` over stdio is now meant for automation. `/mcp` and
+  `/mcp/public` still never list `admin_*`, and the hosted server still ignores
+  `FT_ADMIN_TOKEN` and `FT_ADMIN_SESSION`.
+
 ## [0.27.0] - 2026-12-28
 
 ### Added
