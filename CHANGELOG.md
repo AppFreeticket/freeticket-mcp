@@ -5,6 +5,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · versioning: 
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-28
+
+### Added
+- 28 `admin_automations_*` tools (`/api/admin/automations`): flows, steps, email
+  templates, results, settings and the global pause. Turning a flow on and
+  resuming everything send real messages: both take the figures of a simulation
+  and `confirm: true`, which only the caller sends, after the person's yes. The
+  server never adds it.
+- `FT_ADMIN_TOKEN`: a platform service token, sent as `Authorization: Bearer`,
+  enables the `admin_*` tools and wins over `FT_ADMIN_SESSION`. Stdio only: the
+  hosted server reads neither.
+- Next steps for `CONFIRMATION_REQUIRED`, `COUNT_CHANGED`, `FLOW_INCOMPLETE`,
+  `STALE_VERSION`, `STEP_HAS_MESSAGES` and `TEMPLATE_IN_USE`.
+
+### Changed
+- Contract synced: `/api/admin` 1.12.0 → 1.13.0; client regenerated.
+- `admin_impersonate` says it only issues a short-lived token and does not open
+  the dashboard; `admin_impersonate_stop`, that it records the end and does not
+  revoke the token.
+
+### Fixed
+- `FT_ADMIN_SESSION` did not authenticate in production: over https the cookie
+  is `__Secure-better-auth.session_token`. The session now goes under both names.
+- With only an admin credential, the startup notice no longer says the server
+  is anonymous.
+
 ## [0.26.0] - 2026-12-24
 
 ### Added

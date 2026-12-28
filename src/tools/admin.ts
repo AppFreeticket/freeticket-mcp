@@ -53,7 +53,7 @@ const CRM_READ_ONLY =
 
 /**
  * Superadmin tools (/api/admin, cross-tenant). Registered only when
- * FT_ADMIN_SESSION is set. Covers reads + writes (Wave C): workspaces, users,
+ * FT_ADMIN_TOKEN or FT_ADMIN_SESSION is set. Covers reads + writes (Wave C): workspaces, users,
  * impersonation, platform plans and feature flags. From the master CRM only
  * the reads: the writes (`x-ft-mcp: { expose: false }` in the contract) send
  * real emails and WhatsApp messages to customers and are left out on purpose.
@@ -108,7 +108,8 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 			description:
 				"Platform service tokens (PATs): which headless credentials exist and " +
 				"when they were used (GET /api/admin/tokens). It never returns the " +
-				"secret. Minting and revoking is done with the CLI (`ft admin tokens`), " +
+				"secret. Minting and revoking is done in the Maestro (MCP) or with the " +
+				"CLI (`ft admin tokens`), " +
 				"not from here.",
 			inputSchema: {},
 			annotations: read("admin_tokens"),
@@ -274,7 +275,9 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 	);
 	server.tool(
 		"admin_impersonate",
-		`Starts impersonating a user/workspace — returns a token (POST /api/admin/impersonate).${CONFIRM}`,
+		"Only issues a short-lived token (15 minutes) for a user or a workspace's " +
+			"owner; it does not open the dashboard or change this session " +
+			`(POST /api/admin/impersonate). The issue is audited.${CONFIRM}`,
 		{
 			targetUserId: z.string().optional().describe("User to impersonate"),
 			workspaceId: z.string().optional().describe("Context workspace"),
@@ -284,7 +287,9 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 	);
 	server.tool(
 		"admin_impersonate_stop",
-		"Ends the active impersonation (POST /api/admin/impersonate/stop).",
+		"Records in the audit log that the impersonation ended " +
+			"(POST /api/admin/impersonate/stop). It does not revoke the token, which " +
+			"expires on its own.",
 		write("admin_impersonate_stop", { destructive: false }),
 		async () => run(postImpersonateStop({ client })),
 	);

@@ -593,8 +593,26 @@ describe("hints by error.code", () => {
 		expect(social).toContain("Spotify has no handles");
 	});
 
+	it("the automation codes send back to the person, never to a blind retry", () => {
+		const hints = {
+			confirm: hintOf(422, "CONFIRMATION_REQUIRED"),
+			count: hintOf(409, "COUNT_CHANGED"),
+			incomplete: hintOf(422, "FLOW_INCOMPLETE"),
+			stale: hintOf(409, "STALE_VERSION"),
+		};
+		expect(hints.confirm).toContain("wait for their yes");
+		expect(hints.confirm).toContain("Do not add it on your own");
+		expect(hints.count).toContain("admin_automations_flows_simulate");
+		expect(hints.count).toContain("Never retry with the numbers");
+		expect(hints.incomplete).toContain("`details`");
+		expect(hints.stale).toContain("updatedAt");
+		expect(hints.stale).toContain("simulate again");
+	});
+
 	it("only knows codes the contract has", () => {
-		const contract = readFileSync("openapi.json", "utf8");
+		const contract =
+			readFileSync("openapi.json", "utf8") +
+			readFileSync("admin-openapi.json", "utf8");
 		const missing = Object.keys(CODE_HINTS).filter(
 			(c) => !new RegExp(`\\b${c}\\b`).test(contract),
 		);

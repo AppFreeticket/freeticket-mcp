@@ -7,6 +7,15 @@ import type {
 } from "@hey-api/client-fetch";
 import { client as _heyApiClient } from "./client.gen";
 import type {
+	DeleteAutomationsFlowsIdData,
+	DeleteAutomationsFlowsIdError,
+	DeleteAutomationsFlowsIdResponse,
+	DeleteAutomationsFlowsIdStepsStepIdData,
+	DeleteAutomationsFlowsIdStepsStepIdError,
+	DeleteAutomationsFlowsIdStepsStepIdResponse,
+	DeleteAutomationsTemplatesIdData,
+	DeleteAutomationsTemplatesIdError,
+	DeleteAutomationsTemplatesIdResponse,
 	DeleteCrmSuppressionsData,
 	DeleteCrmSuppressionsError,
 	DeleteCrmSuppressionsResponse,
@@ -22,6 +31,36 @@ import type {
 	GetAuditLogData,
 	GetAuditLogError,
 	GetAuditLogResponse,
+	GetAutomationsFlowsData,
+	GetAutomationsFlowsError,
+	GetAutomationsFlowsIdData,
+	GetAutomationsFlowsIdError,
+	GetAutomationsFlowsIdResponse,
+	GetAutomationsFlowsIdResultsData,
+	GetAutomationsFlowsIdResultsError,
+	GetAutomationsFlowsIdResultsResponse,
+	GetAutomationsFlowsIdSimulationData,
+	GetAutomationsFlowsIdSimulationError,
+	GetAutomationsFlowsIdSimulationResponse,
+	GetAutomationsFlowsResponse,
+	GetAutomationsOptionsData,
+	GetAutomationsOptionsError,
+	GetAutomationsOptionsResponse,
+	GetAutomationsResultsData,
+	GetAutomationsResultsError,
+	GetAutomationsResultsResponse,
+	GetAutomationsSettingsData,
+	GetAutomationsSettingsError,
+	GetAutomationsSettingsResponse,
+	GetAutomationsTemplatesData,
+	GetAutomationsTemplatesError,
+	GetAutomationsTemplatesIdData,
+	GetAutomationsTemplatesIdError,
+	GetAutomationsTemplatesIdResponse,
+	GetAutomationsTemplatesResponse,
+	GetAutomationsTriggersData,
+	GetAutomationsTriggersError,
+	GetAutomationsTriggersResponse,
 	GetCrmCampaignsData,
 	GetCrmCampaignsError,
 	GetCrmCampaignsIdData,
@@ -82,6 +121,18 @@ import type {
 	GetWorkspacesIdPlanResponse,
 	GetWorkspacesIdResponse,
 	GetWorkspacesResponse,
+	PatchAutomationsFlowsIdData,
+	PatchAutomationsFlowsIdError,
+	PatchAutomationsFlowsIdResponse,
+	PatchAutomationsFlowsIdStepsStepIdData,
+	PatchAutomationsFlowsIdStepsStepIdError,
+	PatchAutomationsFlowsIdStepsStepIdResponse,
+	PatchAutomationsSettingsData,
+	PatchAutomationsSettingsError,
+	PatchAutomationsSettingsResponse,
+	PatchAutomationsTemplatesIdData,
+	PatchAutomationsTemplatesIdError,
+	PatchAutomationsTemplatesIdResponse,
 	PatchPlatformPlansIdData,
 	PatchPlatformPlansIdError,
 	PatchPlatformPlansIdResponse,
@@ -91,6 +142,27 @@ import type {
 	PatchWorkspacesIdData,
 	PatchWorkspacesIdError,
 	PatchWorkspacesIdResponse,
+	PostAutomationsFlowsData,
+	PostAutomationsFlowsError,
+	PostAutomationsFlowsIdActivateData,
+	PostAutomationsFlowsIdActivateError,
+	PostAutomationsFlowsIdActivateResponse,
+	PostAutomationsFlowsIdDuplicateData,
+	PostAutomationsFlowsIdDuplicateError,
+	PostAutomationsFlowsIdDuplicateResponse,
+	PostAutomationsFlowsIdMoveData,
+	PostAutomationsFlowsIdMoveError,
+	PostAutomationsFlowsIdMoveResponse,
+	PostAutomationsFlowsIdPauseData,
+	PostAutomationsFlowsIdPauseError,
+	PostAutomationsFlowsIdPauseResponse,
+	PostAutomationsFlowsIdStepsData,
+	PostAutomationsFlowsIdStepsError,
+	PostAutomationsFlowsIdStepsResponse,
+	PostAutomationsFlowsResponse,
+	PostAutomationsTemplatesData,
+	PostAutomationsTemplatesError,
+	PostAutomationsTemplatesResponse,
 	PostCrmAudiencePreviewData,
 	PostCrmAudiencePreviewError,
 	PostCrmAudiencePreviewResponse,
@@ -157,6 +229,18 @@ import type {
 	PostWorkspacesIdSuspendError,
 	PostWorkspacesIdSuspendResponse,
 	PostWorkspacesResponse,
+	PutAutomationsFlowsIdArchivedData,
+	PutAutomationsFlowsIdArchivedError,
+	PutAutomationsFlowsIdArchivedResponse,
+	PutAutomationsFlowsIdStepsStepIdEnabledData,
+	PutAutomationsFlowsIdStepsStepIdEnabledError,
+	PutAutomationsFlowsIdStepsStepIdEnabledResponse,
+	PutAutomationsPauseData,
+	PutAutomationsPauseError,
+	PutAutomationsPauseResponse,
+	PutAutomationsTemplatesIdArchivedData,
+	PutAutomationsTemplatesIdArchivedError,
+	PutAutomationsTemplatesIdArchivedResponse,
 	PutFeatureFlagsKeyData,
 	PutFeatureFlagsKeyError,
 	PutFeatureFlagsKeyResponse,
@@ -1498,5 +1582,769 @@ export const postSettlementsIdProofs = <ThrowOnError extends boolean = false>(
 			"Content-Type": "application/json",
 			...options?.headers,
 		},
+	});
+};
+
+/**
+ * Listar los flujos en orden de prioridad
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const getAutomationsFlows = <ThrowOnError extends boolean = false>(
+	options?: Options<GetAutomationsFlowsData, ThrowOnError>,
+) => {
+	return (options?.client ?? _heyApiClient).get<
+		GetAutomationsFlowsResponse,
+		GetAutomationsFlowsError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows",
+		...options,
+	});
+};
+
+/**
+ * Crear un flujo en borrador (ESCRITURA)
+ * Nace apagado, sin pasos y al final de la lista. Descripción, audiencia, prioridad y espera de re-entrada se ajustan con `PATCH /automations/flows/{id}`.
+ */
+export const postAutomationsFlows = <ThrowOnError extends boolean = false>(
+	options: Options<PostAutomationsFlowsData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostAutomationsFlowsResponse,
+		PostAutomationsFlowsError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Borrar un flujo sin historial (ESCRITURA, irreversible)
+ * Exige `confirm: true`. 409 si está encendido o si ya entró gente: en ese caso se archiva. Las plantillas de correo no se borran.
+ */
+export const deleteAutomationsFlowsId = <ThrowOnError extends boolean = false>(
+	options: Options<DeleteAutomationsFlowsIdData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).delete<
+		DeleteAutomationsFlowsIdResponse,
+		DeleteAutomationsFlowsIdError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Ver un flujo con sus pasos y lo que le falta
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const getAutomationsFlowsId = <ThrowOnError extends boolean = false>(
+	options: Options<GetAutomationsFlowsIdData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).get<
+		GetAutomationsFlowsIdResponse,
+		GetAutomationsFlowsIdError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}",
+		...options,
+	});
+};
+
+/**
+ * Editar los ajustes de un flujo (ESCRITURA)
+ * Edición parcial; `updatedAt` es obligatorio y si el flujo cambió responde 409 `STALE_VERSION`. Con el flujo encendido no se puede cambiar cuándo empieza, quién entra ni la espera de re-entrada (409: hay que pausarlo), y cambiar `priority` exige `confirm: true`. `audience` se reemplaza entera; un filtro que el disparador no admite responde 422, también si lo dejaría afuera un cambio de disparador.
+ */
+export const patchAutomationsFlowsId = <ThrowOnError extends boolean = false>(
+	options: Options<PatchAutomationsFlowsIdData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).patch<
+		PatchAutomationsFlowsIdResponse,
+		PatchAutomationsFlowsIdError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Encender un flujo (ESCRITURA: envía mensajes reales)
+ * Exige `confirm: true` y lo que la persona aprobó en `GET /automations/flows/{id}/simulation`: `expectedCount`, `expectedInside` (los que ya están adentro vuelven a recibir mensajes) y `version`; con `capped: true`, también `expectedCapped: true`. El servidor vuelve a contar: si hoy alcanza a más gente responde 409 `COUNT_CHANGED` con las cifras en `error.details` y no enciende. 409 `STALE_VERSION` si el flujo, uno de sus correos o los ajustes cambiaron desde la simulación. En los dos casos hay que simular otra vez y volver a preguntarle a la persona. 422 `FLOW_INCOMPLETE` si le falta algo. Con la pausa de todo puesta (`globallyPaused`) queda encendido pero no sale nada.
+ */
+export const postAutomationsFlowsIdActivate = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PostAutomationsFlowsIdActivateData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostAutomationsFlowsIdActivateResponse,
+		PostAutomationsFlowsIdActivateError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/activate",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Archivar o restaurar un flujo (ESCRITURA)
+ * Archivar lo frena: no sale nada más. Restaurar lo deja pausado o en borrador, nunca encendido.
+ */
+export const putAutomationsFlowsIdArchived = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PutAutomationsFlowsIdArchivedData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).put<
+		PutAutomationsFlowsIdArchivedResponse,
+		PutAutomationsFlowsIdArchivedError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/archived",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Duplicar un flujo en borrador (ESCRITURA)
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const postAutomationsFlowsIdDuplicate = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PostAutomationsFlowsIdDuplicateData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostAutomationsFlowsIdDuplicateResponse,
+		PostAutomationsFlowsIdDuplicateError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/duplicate",
+		...options,
+	});
+};
+
+/**
+ * Subir o bajar la prioridad de un flujo (ESCRITURA)
+ * Renumera la lista. Si cambia el orden entre dos flujos encendidos, o deshace un empate entre ellos, exige `confirm: true`.
+ */
+export const postAutomationsFlowsIdMove = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PostAutomationsFlowsIdMoveData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostAutomationsFlowsIdMoveResponse,
+		PostAutomationsFlowsIdMoveError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/move",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Pausar un flujo (ESCRITURA)
+ * No pide confirmación. No entra nadie ni sale nada; quienes están adentro esperan. Si no estaba encendido, no cambia nada.
+ */
+export const postAutomationsFlowsIdPause = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PostAutomationsFlowsIdPauseData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostAutomationsFlowsIdPauseResponse,
+		PostAutomationsFlowsIdPauseError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/pause",
+		...options,
+	});
+};
+
+/**
+ * Resultados de un flujo y de cada paso
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const getAutomationsFlowsIdResults = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<GetAutomationsFlowsIdResultsData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).get<
+		GetAutomationsFlowsIdResultsResponse,
+		GetAutomationsFlowsIdResultsError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/results",
+		...options,
+	});
+};
+
+/**
+ * Simular: cuántos entrarían hoy al flujo
+ * Solo lee. Trae lo que pide `POST /automations/flows/{id}/activate`: `count`, `inside`, `capped` y `version`. Muéstrale las cifras y `sending` a la persona antes de encender.
+ */
+export const getAutomationsFlowsIdSimulation = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<GetAutomationsFlowsIdSimulationData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).get<
+		GetAutomationsFlowsIdSimulationResponse,
+		GetAutomationsFlowsIdSimulationError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/simulation",
+		...options,
+	});
+};
+
+/**
+ * Agregar un paso a un flujo (ESCRITURA)
+ * Un paso por canal y día; hasta 8 encendidos. Si el flujo está encendido exige `confirm: true`: cambia lo que reciben los clientes.
+ */
+export const postAutomationsFlowsIdSteps = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PostAutomationsFlowsIdStepsData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostAutomationsFlowsIdStepsResponse,
+		PostAutomationsFlowsIdStepsError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/steps",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Borrar un paso que nunca envió (ESCRITURA, irreversible)
+ * Exige `confirm: true`. Si ya envió algo responde 409 `STEP_HAS_MESSAGES`: se apaga con `PUT .../enabled`.
+ */
+export const deleteAutomationsFlowsIdStepsStepId = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<DeleteAutomationsFlowsIdStepsStepIdData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).delete<
+		DeleteAutomationsFlowsIdStepsStepIdResponse,
+		DeleteAutomationsFlowsIdStepsStepIdError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/steps/{stepId}",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Cambiar día, hora o plantillas de un paso (ESCRITURA)
+ * Edición parcial. `templates` reemplaza todas las del paso. Si el flujo está encendido exige `confirm: true`: cambia lo que reciben los clientes.
+ */
+export const patchAutomationsFlowsIdStepsStepId = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PatchAutomationsFlowsIdStepsStepIdData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).patch<
+		PatchAutomationsFlowsIdStepsStepIdResponse,
+		PatchAutomationsFlowsIdStepsStepIdError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/steps/{stepId}",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Encender o apagar un paso (ESCRITURA)
+ * Si el flujo está encendido exige `confirm: true`: cambia lo que reciben los clientes.
+ */
+export const putAutomationsFlowsIdStepsStepIdEnabled = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PutAutomationsFlowsIdStepsStepIdEnabledData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).put<
+		PutAutomationsFlowsIdStepsStepIdEnabledResponse,
+		PutAutomationsFlowsIdStepsStepIdEnabledError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/flows/{id}/steps/{stepId}/enabled",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Opciones para armar pasos, plantillas y audiencia
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const getAutomationsOptions = <ThrowOnError extends boolean = false>(
+	options?: Options<GetAutomationsOptionsData, ThrowOnError>,
+) => {
+	return (options?.client ?? _heyApiClient).get<
+		GetAutomationsOptionsResponse,
+		GetAutomationsOptionsError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/options",
+		...options,
+	});
+};
+
+/**
+ * Pausar o reanudar todas las automatizaciones (ESCRITURA)
+ * `paused: true` frena todo sin pedir confirmación. `paused: false` hace que vuelvan a salir mensajes reales: exige `confirm: true` y lo que la persona aprobó de `GET /automations/settings`, `expectedFlows` (`activeFlows`) y `expectedInside` (`activeEpisodes`). Si hoy son más, 409 `COUNT_CHANGED` con las cifras en `error.details`.
+ */
+export const putAutomationsPause = <ThrowOnError extends boolean = false>(
+	options: Options<PutAutomationsPauseData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).put<
+		PutAutomationsPauseResponse,
+		PutAutomationsPauseError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/pause",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Resultados de todas las automatizaciones
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const getAutomationsResults = <ThrowOnError extends boolean = false>(
+	options?: Options<GetAutomationsResultsData, ThrowOnError>,
+) => {
+	return (options?.client ?? _heyApiClient).get<
+		GetAutomationsResultsResponse,
+		GetAutomationsResultsError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/results",
+		...options,
+	});
+};
+
+/**
+ * Ver los ajustes y la pausa de todas las automatizaciones
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const getAutomationsSettings = <ThrowOnError extends boolean = false>(
+	options?: Options<GetAutomationsSettingsData, ThrowOnError>,
+) => {
+	return (options?.client ?? _heyApiClient).get<
+		GetAutomationsSettingsResponse,
+		GetAutomationsSettingsError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/settings",
+		...options,
+	});
+};
+
+/**
+ * Editar los ajustes de las automatizaciones (ESCRITURA)
+ * Edición parcial de firmas, topes por persona, horas de silencio y entradas por turno. Exige `confirm: true`.
+ */
+export const patchAutomationsSettings = <ThrowOnError extends boolean = false>(
+	options: Options<PatchAutomationsSettingsData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).patch<
+		PatchAutomationsSettingsResponse,
+		PatchAutomationsSettingsError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/settings",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Listar las plantillas de correo de las automatizaciones
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const getAutomationsTemplates = <ThrowOnError extends boolean = false>(
+	options?: Options<GetAutomationsTemplatesData, ThrowOnError>,
+) => {
+	return (options?.client ?? _heyApiClient).get<
+		GetAutomationsTemplatesResponse,
+		GetAutomationsTemplatesError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/templates",
+		...options,
+	});
+};
+
+/**
+ * Crear una plantilla de correo (ESCRITURA)
+ * El texto admite las variables de `GET /automations/options` (`copyVariables`). Los textos no pueden llevar enlaces ni dominios que no sean de FreeTicket (422).
+ */
+export const postAutomationsTemplates = <ThrowOnError extends boolean = false>(
+	options: Options<PostAutomationsTemplatesData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).post<
+		PostAutomationsTemplatesResponse,
+		PostAutomationsTemplatesError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/templates",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Borrar una plantilla sin uso (ESCRITURA, irreversible)
+ * Exige `confirm: true`. 409 si la usa un flujo o si ya se envió con ella: en ese caso se archiva.
+ */
+export const deleteAutomationsTemplatesId = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<DeleteAutomationsTemplatesIdData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).delete<
+		DeleteAutomationsTemplatesIdResponse,
+		DeleteAutomationsTemplatesIdError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/templates/{id}",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Ver una plantilla de correo
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const getAutomationsTemplatesId = <ThrowOnError extends boolean = false>(
+	options: Options<GetAutomationsTemplatesIdData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).get<
+		GetAutomationsTemplatesIdResponse,
+		GetAutomationsTemplatesIdError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/templates/{id}",
+		...options,
+	});
+};
+
+/**
+ * Editar una plantilla de correo (ESCRITURA)
+ * Edición parcial; `updatedAt` es obligatorio y si la plantilla cambió responde 409 `STALE_VERSION`. Si la usa un flujo encendido exige `confirm: true`: el texto nuevo sale desde el próximo envío. Los textos no pueden llevar enlaces ni dominios que no sean de FreeTicket (422).
+ */
+export const patchAutomationsTemplatesId = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PatchAutomationsTemplatesIdData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).patch<
+		PatchAutomationsTemplatesIdResponse,
+		PatchAutomationsTemplatesIdError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/templates/{id}",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Archivar o restaurar una plantilla de correo (ESCRITURA)
+ * 409 `TEMPLATE_IN_USE` si la usa un flujo sin archivar.
+ */
+export const putAutomationsTemplatesIdArchived = <
+	ThrowOnError extends boolean = false,
+>(
+	options: Options<PutAutomationsTemplatesIdArchivedData, ThrowOnError>,
+) => {
+	return (options.client ?? _heyApiClient).put<
+		PutAutomationsTemplatesIdArchivedResponse,
+		PutAutomationsTemplatesIdArchivedError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/templates/{id}/archived",
+		...options,
+		headers: {
+			"Content-Type": "application/json",
+			...options?.headers,
+		},
+	});
+};
+
+/**
+ * Catálogo de disparadores de las automatizaciones
+ * Requiere sesión de plataforma con rol `SUPER_ADMIN`.
+ */
+export const getAutomationsTriggers = <ThrowOnError extends boolean = false>(
+	options?: Options<GetAutomationsTriggersData, ThrowOnError>,
+) => {
+	return (options?.client ?? _heyApiClient).get<
+		GetAutomationsTriggersResponse,
+		GetAutomationsTriggersError,
+		ThrowOnError
+	>({
+		security: [
+			{
+				in: "cookie",
+				name: "better-auth.session_token",
+				type: "apiKey",
+			},
+		],
+		url: "/automations/triggers",
+		...options,
 	});
 };

@@ -918,6 +918,599 @@ export type AdminSettlementDeleteResult = {
 	deleted: true;
 };
 
+export type AdminAutomationConfirmInput = {
+	/**
+	 * Obligatorio: sin `true` responde 422 `CONFIRMATION_REQUIRED`.
+	 */
+	confirm: true;
+};
+
+export type AdminAutomationFlowCreateInput = {
+	name: string;
+	/**
+	 * `key` de GET /automations/triggers.
+	 */
+	triggerType: string;
+	/**
+	 * Los días del disparador. Sin dato: `defaultDays`.
+	 */
+	days?: number;
+	/**
+	 * Antigüedad máxima en días; `null` = sin tope (entran también los más viejos). Sin dato: `defaultMaxAgeDays`.
+	 */
+	maxAgeDays?: number | null;
+};
+
+export type AdminAutomationFlowUpdateInput = {
+	name?: string;
+	/**
+	 * `null` o vacía = sin descripción.
+	 */
+	description?: string | null;
+	triggerType?: string;
+	days?: number;
+	maxAgeDays?: number | null;
+	audience?: {
+		orgTypes?: Array<"ORGANIZER" | "VENUE" | "ARTIST">;
+		planSlugs?: Array<string>;
+		promoCodes?: Array<string>;
+	};
+	priority?: number;
+	cooldownDays?: number;
+	/**
+	 * `updatedAt` de la última lectura. Si cambió, responde 409.
+	 */
+	updatedAt: string;
+	/**
+	 * Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.
+	 */
+	confirm?: boolean;
+};
+
+export type AdminAutomationFlowMoveInput = {
+	direction: "up" | "down";
+	/**
+	 * Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.
+	 */
+	confirm?: boolean;
+};
+
+export type AdminAutomationArchivedInput = {
+	archived: boolean;
+};
+
+export type AdminAutomationFlowActivateInput = {
+	/**
+	 * Obligatorio: sin `true` responde 422 `CONFIRMATION_REQUIRED`.
+	 */
+	confirm: true;
+	/**
+	 * `count` de la simulación que aprobó la persona.
+	 */
+	expectedCount: number;
+	/**
+	 * `inside` de esa misma simulación.
+	 */
+	expectedInside: number;
+	/**
+	 * `version` de esa simulación.
+	 */
+	version: string;
+	/**
+	 * Obligatorio en `true` si la simulación devolvió `capped: true`: la persona aceptó que entren más de 200.
+	 */
+	expectedCapped?: boolean;
+};
+
+export type AdminAutomationStepCreateInput = {
+	channel: "EMAIL" | "WHATSAPP";
+	dayOffset: number;
+	/**
+	 * Horas después de cumplirse el día. Sin dato: 0.
+	 */
+	hourOffset?: number;
+	/**
+	 * Paso de correo: id de GET /automations/templates.
+	 */
+	emailTemplateId?: string | null;
+	/**
+	 * Paso de WhatsApp: nombre de GET /automations/options.
+	 */
+	whatsappTemplate?: string | null;
+	/**
+	 * Paso de WhatsApp: a dónde lleva el botón.
+	 */
+	ctaTarget?: string | null;
+	/**
+	 * Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.
+	 */
+	confirm?: boolean;
+};
+
+export type AdminAutomationStepUpdateInput = {
+	dayOffset?: number;
+	hourOffset?: number;
+	/**
+	 * Reemplaza TODAS las plantillas del paso.
+	 */
+	templates?: Array<{
+		/**
+		 * Tipo de espacio. Sin dato: `ALL`.
+		 */
+		orgScope?: "ALL" | "ORGANIZER" | "VENUE" | "ARTIST";
+		/**
+		 * Caso del disparador. Sin dato: la base.
+		 */
+		variant?: string;
+		/**
+		 * Paso de correo: id de GET /automations/templates.
+		 */
+		emailTemplateId?: string | null;
+		/**
+		 * Paso de WhatsApp: nombre de GET /automations/options.
+		 */
+		whatsappTemplate?: string | null;
+		/**
+		 * Paso de WhatsApp: a dónde lleva el botón.
+		 */
+		ctaTarget?: string | null;
+	}>;
+	/**
+	 * Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.
+	 */
+	confirm?: boolean;
+};
+
+export type AdminAutomationStepEnabledInput = {
+	enabled: boolean;
+	/**
+	 * Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.
+	 */
+	confirm?: boolean;
+};
+
+export type AdminAutomationTemplateCreateInput = {
+	name: string;
+	subject: string;
+	preheader: string;
+	title: string;
+	body: string;
+	ctaLabel: string;
+	ctaTarget: string;
+};
+
+export type AdminAutomationTemplateUpdateInput = {
+	name?: string;
+	subject?: string;
+	preheader?: string;
+	title?: string;
+	body?: string;
+	ctaLabel?: string;
+	ctaTarget?: string;
+	/**
+	 * `updatedAt` de la última lectura. Si cambió, responde 409.
+	 */
+	updatedAt: string;
+	/**
+	 * Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.
+	 */
+	confirm?: boolean;
+};
+
+export type AdminAutomationSettingsUpdateInput = {
+	senderNameOrganizer?: string;
+	senderNameArtist?: string;
+	replyTo?: string;
+	dailyCap?: number;
+	weeklyCap?: number;
+	quietStartHour?: number;
+	quietEndHour?: number;
+	enrollBatchSize?: number;
+	/**
+	 * Obligatorio: sin `true` responde 422 `CONFIRMATION_REQUIRED`.
+	 */
+	confirm: true;
+};
+
+export type AdminAutomationPauseInput = {
+	paused: boolean;
+	/**
+	 * Obligatorio en `true` para quitar la pausa (`paused: false`).
+	 */
+	confirm?: boolean;
+	/**
+	 * Obligatorio para quitar la pausa: `activeFlows` de GET /automations/settings que aprobó la persona.
+	 */
+	expectedFlows?: number;
+	/**
+	 * Obligatorio para quitar la pausa: `activeEpisodes` de esa misma lectura.
+	 */
+	expectedInside?: number;
+};
+
+export type AdminAutomationTrigger = {
+	key: string;
+	label: string;
+	group: "inactivity" | "achievement" | "upgrade";
+	/**
+	 * Con qué se cumple la meta; `null` = no tiene.
+	 */
+	goalLabel: string | null;
+	/**
+	 * Entra una cuenta o un espacio.
+	 */
+	subjectType: "USER" | "WORKSPACE";
+	daysLabel: string;
+	minDays: number;
+	defaultDays: number;
+	supportsMaxAge: boolean;
+	/**
+	 * `false` = `cooldownDays` no tiene efecto: cada ocurrencia entra una sola vez, sin espera.
+	 */
+	usesCooldown: boolean;
+	/**
+	 * Si no es `null`, `maxAgeDays` es obligatorio y hasta aquí.
+	 */
+	maxAgeLimit: number | null;
+	defaultMaxAgeDays: number | null;
+	audienceFilters: Array<"orgTypes" | "planSlugs" | "promoCodes">;
+	variants: Array<string>;
+};
+
+export type AdminAutomationOptions = {
+	ctaTargets: Array<{
+		value: string;
+		label: string;
+	}>;
+	whatsappTemplates: Array<{
+		name: string;
+		language: string;
+	}>;
+	orgScopes: Array<{
+		value: string;
+		label: string;
+	}>;
+	/**
+	 * Casos de los disparadores; la base es la cadena vacía.
+	 */
+	variants: Array<{
+		value: string;
+		label: string;
+	}>;
+	planSlugs: Array<string>;
+	promoCodes: Array<string>;
+	/**
+	 * Se escriben `{{variable}}` en el texto de una plantilla.
+	 */
+	copyVariables: Array<string>;
+	limits: {
+		enabledStepsPerFlow: number;
+		maxDayOffset: number;
+		maxHourOffset: number;
+		simulationCount: number;
+	};
+};
+
+export type AdminAutomationFlowRow = {
+	id: string;
+	name: string;
+	description: string | null;
+	status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+	/**
+	 * `null` = su disparador ya no existe.
+	 */
+	trigger: {
+		sentence: string;
+		goalLabel: string | null;
+	} | null;
+	subjectType: "USER" | "WORKSPACE";
+	/**
+	 * Quién entra, en palabras.
+	 */
+	audience: string;
+	steps: Array<{
+		id: string;
+		dayOffset: number;
+		hourOffset: number;
+		channel: "EMAIL" | "WHATSAPP";
+		enabled: boolean;
+	}>;
+	/**
+	 * Cuántos están adentro.
+	 */
+	activeEpisodes: number;
+	/**
+	 * Con historial no se puede borrar.
+	 */
+	hasEpisodes: boolean;
+};
+
+export type AdminAutomationFlow = {
+	id: string;
+	name: string;
+	description: string | null;
+	status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+	triggerType: string;
+	days: number;
+	maxAgeDays: number | null;
+	audience: {
+		orgTypes?: Array<string>;
+		planSlugs?: Array<string>;
+		promoCodes?: Array<string>;
+	};
+	/**
+	 * Menor sale primero.
+	 */
+	priority: number;
+	cooldownDays: number;
+	activatedAt: string | null;
+	/**
+	 * ISO 8601
+	 */
+	updatedAt: string;
+	activeEpisodes: number;
+	totalEpisodes: number;
+	/**
+	 * Lo que falta para encenderlo; vacío = listo.
+	 */
+	problems: Array<string>;
+	steps: Array<{
+		id: string;
+		dayOffset: number;
+		hourOffset: number;
+		channel: "EMAIL" | "WHATSAPP";
+		enabled: boolean;
+		/**
+		 * Ya envió algo: se apaga, no se borra.
+		 */
+		hasMessages: boolean;
+		templates: Array<{
+			orgScope: string;
+			variant: string;
+			emailTemplateId: string | null;
+			whatsappTemplate: string | null;
+			ctaTarget: string | null;
+		}>;
+	}>;
+};
+
+export type AdminAutomationStepResult = {
+	stepId: string;
+	/**
+	 * Aviso, p. ej. si hay gente que ya pasó por ese día.
+	 */
+	message: string | null;
+	flow: AdminAutomationFlow;
+};
+
+export type AdminAutomationFlowPosition = {
+	position: number;
+	total: number;
+};
+
+export type AdminAutomationDeleted = {
+	id: string;
+	deleted: true;
+};
+
+export type AdminAutomationSimulation = {
+	/**
+	 * Cuántos entrarían hoy, hasta 200.
+	 */
+	count: number;
+	/**
+	 * `true` = son más de 200; no hay cifra exacta.
+	 */
+	capped: boolean;
+	/**
+	 * Los que ya están adentro. Si el flujo está pausado, encenderlo les reanuda los mensajes.
+	 */
+	inside: number;
+	/**
+	 * Cuántos entran cada 15 minutos.
+	 */
+	batchSize: number;
+	/**
+	 * Con la pausa de todo puesta no sale nada hasta quitarla.
+	 */
+	globallyPaused: boolean;
+	/**
+	 * Sin antigüedad máxima: entran también los más viejos.
+	 */
+	noMaxAge: boolean;
+	/**
+	 * Huella del flujo, sus correos y los ajustes. Se devuelve igual al encender.
+	 */
+	version: string;
+	/**
+	 * Con qué topes, silencio y correo de respuesta saldría.
+	 */
+	sending: {
+		dailyCap: number;
+		weeklyCap: number;
+		quietStartHour: number;
+		quietEndHour: number;
+		replyTo: string;
+	};
+	problems: Array<string>;
+	/**
+	 * Hasta 8, con los datos de personas enmascarados.
+	 */
+	sample: Array<{
+		name: string;
+		detail: string | null;
+	}>;
+};
+
+export type AdminAutomationActivation = {
+	/**
+	 * Cuántos entrarían hoy, hasta 200.
+	 */
+	count: number;
+	/**
+	 * `true` = son más de 200; no hay cifra exacta.
+	 */
+	capped: boolean;
+	/**
+	 * Los que ya están adentro. Si el flujo está pausado, encenderlo les reanuda los mensajes.
+	 */
+	inside: number;
+	/**
+	 * Cuántos entran cada 15 minutos.
+	 */
+	batchSize: number;
+	/**
+	 * Con la pausa de todo puesta no sale nada hasta quitarla.
+	 */
+	globallyPaused: boolean;
+	/**
+	 * Sin antigüedad máxima: entran también los más viejos.
+	 */
+	noMaxAge: boolean;
+	flow: AdminAutomationFlow;
+};
+
+export type AdminAutomationTemplateRow = {
+	id: string;
+	name: string;
+	subject: string;
+	/**
+	 * Flujos que la usan.
+	 */
+	usage: Array<{
+		id: string;
+		name: string;
+		status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+	}>;
+};
+
+export type AdminAutomationTemplate = {
+	id: string;
+	name: string;
+	subject: string;
+	preheader: string;
+	title: string;
+	body: string;
+	ctaLabel: string;
+	ctaTarget: string;
+	archived: boolean;
+	/**
+	 * ISO 8601
+	 */
+	updatedAt: string;
+	usage: Array<{
+		id: string;
+		name: string;
+		status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+	}>;
+};
+
+export type AdminAutomationResults = {
+	days: number | null;
+	total: {
+		entered: number;
+		active: number;
+		/**
+		 * Cumplieron la meta.
+		 */
+		converted: number;
+		convertedAfterMessage: number;
+		/**
+		 * Terminaron sin cumplir la meta.
+		 */
+		completed: number;
+		excluded: number;
+		sent: number;
+		clicked: number;
+		failed: number;
+		unsubscribed: number;
+		whatsappOptOuts: number;
+	};
+	flows: Array<{
+		flowId: string;
+		name: string;
+		status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+		triggerType: string;
+		entered: number;
+		active: number;
+		/**
+		 * Cumplieron la meta.
+		 */
+		converted: number;
+		convertedAfterMessage: number;
+		/**
+		 * Terminaron sin cumplir la meta.
+		 */
+		completed: number;
+		excluded: number;
+		sent: number;
+		clicked: number;
+		failed: number;
+		unsubscribed: number;
+		whatsappOptOuts: number;
+	}>;
+};
+
+export type AdminAutomationFlowResults = {
+	days: number | null;
+	flow: {
+		flowId: string;
+		name: string;
+		status: "DRAFT" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+		triggerType: string;
+		entered: number;
+		active: number;
+		/**
+		 * Cumplieron la meta.
+		 */
+		converted: number;
+		convertedAfterMessage: number;
+		/**
+		 * Terminaron sin cumplir la meta.
+		 */
+		completed: number;
+		excluded: number;
+		sent: number;
+		clicked: number;
+		failed: number;
+		unsubscribed: number;
+		whatsappOptOuts: number;
+	};
+	steps: Array<{
+		stepId: string;
+		dayOffset: number;
+		hourOffset: number;
+		channel: "EMAIL" | "WHATSAPP";
+		enabled: boolean;
+		sent: number;
+		clicked: number;
+		failed: number;
+	}>;
+};
+
+export type AdminAutomationSettings = {
+	/**
+	 * Pausa de todo; `null` = sin pausa.
+	 */
+	pausedAt: string | null;
+	senderNameOrganizer: string;
+	senderNameArtist: string;
+	replyTo: string;
+	dailyCap: number;
+	weeklyCap: number;
+	quietStartHour: number;
+	quietEndHour: number;
+	enrollBatchSize: number;
+	/**
+	 * Flujos encendidos.
+	 */
+	activeFlows: number;
+	/**
+	 * Cuántos hay adentro de los flujos encendidos.
+	 */
+	activeEpisodes: number;
+};
+
 export type GetMeData = {
 	body?: never;
 	path?: never;
@@ -3429,6 +4022,1421 @@ export type PostSettlementsIdProofsResponses = {
 
 export type PostSettlementsIdProofsResponse =
 	PostSettlementsIdProofsResponses[keyof PostSettlementsIdProofsResponses];
+
+export type GetAutomationsFlowsData = {
+	body?: never;
+	path?: never;
+	query?: {
+		/**
+		 * `true` = solo los archivados.
+		 */
+		archived?: boolean;
+	};
+	url: "/automations/flows";
+};
+
+export type GetAutomationsFlowsErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetAutomationsFlowsError =
+	GetAutomationsFlowsErrors[keyof GetAutomationsFlowsErrors];
+
+export type GetAutomationsFlowsResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: Array<AdminAutomationFlowRow>;
+	};
+};
+
+export type GetAutomationsFlowsResponse =
+	GetAutomationsFlowsResponses[keyof GetAutomationsFlowsResponses];
+
+export type PostAutomationsFlowsData = {
+	body: AdminAutomationFlowCreateInput;
+	path?: never;
+	query?: never;
+	url: "/automations/flows";
+};
+
+export type PostAutomationsFlowsErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PostAutomationsFlowsError =
+	PostAutomationsFlowsErrors[keyof PostAutomationsFlowsErrors];
+
+export type PostAutomationsFlowsResponses = {
+	/**
+	 * OK
+	 */
+	201: {
+		data: AdminAutomationFlow;
+	};
+};
+
+export type PostAutomationsFlowsResponse =
+	PostAutomationsFlowsResponses[keyof PostAutomationsFlowsResponses];
+
+export type DeleteAutomationsFlowsIdData = {
+	body: AdminAutomationConfirmInput;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}";
+};
+
+export type DeleteAutomationsFlowsIdErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type DeleteAutomationsFlowsIdError =
+	DeleteAutomationsFlowsIdErrors[keyof DeleteAutomationsFlowsIdErrors];
+
+export type DeleteAutomationsFlowsIdResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationDeleted;
+	};
+};
+
+export type DeleteAutomationsFlowsIdResponse =
+	DeleteAutomationsFlowsIdResponses[keyof DeleteAutomationsFlowsIdResponses];
+
+export type GetAutomationsFlowsIdData = {
+	body?: never;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}";
+};
+
+export type GetAutomationsFlowsIdErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetAutomationsFlowsIdError =
+	GetAutomationsFlowsIdErrors[keyof GetAutomationsFlowsIdErrors];
+
+export type GetAutomationsFlowsIdResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationFlow;
+	};
+};
+
+export type GetAutomationsFlowsIdResponse =
+	GetAutomationsFlowsIdResponses[keyof GetAutomationsFlowsIdResponses];
+
+export type PatchAutomationsFlowsIdData = {
+	body: AdminAutomationFlowUpdateInput;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}";
+};
+
+export type PatchAutomationsFlowsIdErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PatchAutomationsFlowsIdError =
+	PatchAutomationsFlowsIdErrors[keyof PatchAutomationsFlowsIdErrors];
+
+export type PatchAutomationsFlowsIdResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationFlow;
+	};
+};
+
+export type PatchAutomationsFlowsIdResponse =
+	PatchAutomationsFlowsIdResponses[keyof PatchAutomationsFlowsIdResponses];
+
+export type PostAutomationsFlowsIdActivateData = {
+	body: AdminAutomationFlowActivateInput;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/activate";
+};
+
+export type PostAutomationsFlowsIdActivateErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PostAutomationsFlowsIdActivateError =
+	PostAutomationsFlowsIdActivateErrors[keyof PostAutomationsFlowsIdActivateErrors];
+
+export type PostAutomationsFlowsIdActivateResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationActivation;
+	};
+};
+
+export type PostAutomationsFlowsIdActivateResponse =
+	PostAutomationsFlowsIdActivateResponses[keyof PostAutomationsFlowsIdActivateResponses];
+
+export type PutAutomationsFlowsIdArchivedData = {
+	body: AdminAutomationArchivedInput;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/archived";
+};
+
+export type PutAutomationsFlowsIdArchivedErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PutAutomationsFlowsIdArchivedError =
+	PutAutomationsFlowsIdArchivedErrors[keyof PutAutomationsFlowsIdArchivedErrors];
+
+export type PutAutomationsFlowsIdArchivedResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationFlow;
+	};
+};
+
+export type PutAutomationsFlowsIdArchivedResponse =
+	PutAutomationsFlowsIdArchivedResponses[keyof PutAutomationsFlowsIdArchivedResponses];
+
+export type PostAutomationsFlowsIdDuplicateData = {
+	body?: never;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/duplicate";
+};
+
+export type PostAutomationsFlowsIdDuplicateErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PostAutomationsFlowsIdDuplicateError =
+	PostAutomationsFlowsIdDuplicateErrors[keyof PostAutomationsFlowsIdDuplicateErrors];
+
+export type PostAutomationsFlowsIdDuplicateResponses = {
+	/**
+	 * OK
+	 */
+	201: {
+		data: AdminAutomationFlow;
+	};
+};
+
+export type PostAutomationsFlowsIdDuplicateResponse =
+	PostAutomationsFlowsIdDuplicateResponses[keyof PostAutomationsFlowsIdDuplicateResponses];
+
+export type PostAutomationsFlowsIdMoveData = {
+	body: AdminAutomationFlowMoveInput;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/move";
+};
+
+export type PostAutomationsFlowsIdMoveErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PostAutomationsFlowsIdMoveError =
+	PostAutomationsFlowsIdMoveErrors[keyof PostAutomationsFlowsIdMoveErrors];
+
+export type PostAutomationsFlowsIdMoveResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationFlowPosition;
+	};
+};
+
+export type PostAutomationsFlowsIdMoveResponse =
+	PostAutomationsFlowsIdMoveResponses[keyof PostAutomationsFlowsIdMoveResponses];
+
+export type PostAutomationsFlowsIdPauseData = {
+	body?: never;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/pause";
+};
+
+export type PostAutomationsFlowsIdPauseErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PostAutomationsFlowsIdPauseError =
+	PostAutomationsFlowsIdPauseErrors[keyof PostAutomationsFlowsIdPauseErrors];
+
+export type PostAutomationsFlowsIdPauseResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationFlow;
+	};
+};
+
+export type PostAutomationsFlowsIdPauseResponse =
+	PostAutomationsFlowsIdPauseResponses[keyof PostAutomationsFlowsIdPauseResponses];
+
+export type GetAutomationsFlowsIdResultsData = {
+	body?: never;
+	path: {
+		id: string;
+	};
+	query?: {
+		/**
+		 * Quienes entraron en los últimos N días; `all` = desde siempre.
+		 */
+		days?: "7" | "30" | "90" | "all";
+	};
+	url: "/automations/flows/{id}/results";
+};
+
+export type GetAutomationsFlowsIdResultsErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetAutomationsFlowsIdResultsError =
+	GetAutomationsFlowsIdResultsErrors[keyof GetAutomationsFlowsIdResultsErrors];
+
+export type GetAutomationsFlowsIdResultsResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationFlowResults;
+	};
+};
+
+export type GetAutomationsFlowsIdResultsResponse =
+	GetAutomationsFlowsIdResultsResponses[keyof GetAutomationsFlowsIdResultsResponses];
+
+export type GetAutomationsFlowsIdSimulationData = {
+	body?: never;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/simulation";
+};
+
+export type GetAutomationsFlowsIdSimulationErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type GetAutomationsFlowsIdSimulationError =
+	GetAutomationsFlowsIdSimulationErrors[keyof GetAutomationsFlowsIdSimulationErrors];
+
+export type GetAutomationsFlowsIdSimulationResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationSimulation;
+	};
+};
+
+export type GetAutomationsFlowsIdSimulationResponse =
+	GetAutomationsFlowsIdSimulationResponses[keyof GetAutomationsFlowsIdSimulationResponses];
+
+export type PostAutomationsFlowsIdStepsData = {
+	body: AdminAutomationStepCreateInput;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/steps";
+};
+
+export type PostAutomationsFlowsIdStepsErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PostAutomationsFlowsIdStepsError =
+	PostAutomationsFlowsIdStepsErrors[keyof PostAutomationsFlowsIdStepsErrors];
+
+export type PostAutomationsFlowsIdStepsResponses = {
+	/**
+	 * OK
+	 */
+	201: {
+		data: AdminAutomationStepResult;
+	};
+};
+
+export type PostAutomationsFlowsIdStepsResponse =
+	PostAutomationsFlowsIdStepsResponses[keyof PostAutomationsFlowsIdStepsResponses];
+
+export type DeleteAutomationsFlowsIdStepsStepIdData = {
+	body: AdminAutomationConfirmInput;
+	path: {
+		id: string;
+		stepId: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/steps/{stepId}";
+};
+
+export type DeleteAutomationsFlowsIdStepsStepIdErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type DeleteAutomationsFlowsIdStepsStepIdError =
+	DeleteAutomationsFlowsIdStepsStepIdErrors[keyof DeleteAutomationsFlowsIdStepsStepIdErrors];
+
+export type DeleteAutomationsFlowsIdStepsStepIdResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationFlow;
+	};
+};
+
+export type DeleteAutomationsFlowsIdStepsStepIdResponse =
+	DeleteAutomationsFlowsIdStepsStepIdResponses[keyof DeleteAutomationsFlowsIdStepsStepIdResponses];
+
+export type PatchAutomationsFlowsIdStepsStepIdData = {
+	body: AdminAutomationStepUpdateInput;
+	path: {
+		id: string;
+		stepId: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/steps/{stepId}";
+};
+
+export type PatchAutomationsFlowsIdStepsStepIdErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PatchAutomationsFlowsIdStepsStepIdError =
+	PatchAutomationsFlowsIdStepsStepIdErrors[keyof PatchAutomationsFlowsIdStepsStepIdErrors];
+
+export type PatchAutomationsFlowsIdStepsStepIdResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationStepResult;
+	};
+};
+
+export type PatchAutomationsFlowsIdStepsStepIdResponse =
+	PatchAutomationsFlowsIdStepsStepIdResponses[keyof PatchAutomationsFlowsIdStepsStepIdResponses];
+
+export type PutAutomationsFlowsIdStepsStepIdEnabledData = {
+	body: AdminAutomationStepEnabledInput;
+	path: {
+		id: string;
+		stepId: string;
+	};
+	query?: never;
+	url: "/automations/flows/{id}/steps/{stepId}/enabled";
+};
+
+export type PutAutomationsFlowsIdStepsStepIdEnabledErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PutAutomationsFlowsIdStepsStepIdEnabledError =
+	PutAutomationsFlowsIdStepsStepIdEnabledErrors[keyof PutAutomationsFlowsIdStepsStepIdEnabledErrors];
+
+export type PutAutomationsFlowsIdStepsStepIdEnabledResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationStepResult;
+	};
+};
+
+export type PutAutomationsFlowsIdStepsStepIdEnabledResponse =
+	PutAutomationsFlowsIdStepsStepIdEnabledResponses[keyof PutAutomationsFlowsIdStepsStepIdEnabledResponses];
+
+export type GetAutomationsOptionsData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: "/automations/options";
+};
+
+export type GetAutomationsOptionsErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetAutomationsOptionsError =
+	GetAutomationsOptionsErrors[keyof GetAutomationsOptionsErrors];
+
+export type GetAutomationsOptionsResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationOptions;
+	};
+};
+
+export type GetAutomationsOptionsResponse =
+	GetAutomationsOptionsResponses[keyof GetAutomationsOptionsResponses];
+
+export type PutAutomationsPauseData = {
+	body: AdminAutomationPauseInput;
+	path?: never;
+	query?: never;
+	url: "/automations/pause";
+};
+
+export type PutAutomationsPauseErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PutAutomationsPauseError =
+	PutAutomationsPauseErrors[keyof PutAutomationsPauseErrors];
+
+export type PutAutomationsPauseResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationSettings;
+	};
+};
+
+export type PutAutomationsPauseResponse =
+	PutAutomationsPauseResponses[keyof PutAutomationsPauseResponses];
+
+export type GetAutomationsResultsData = {
+	body?: never;
+	path?: never;
+	query?: {
+		/**
+		 * Quienes entraron en los últimos N días; `all` = desde siempre.
+		 */
+		days?: "7" | "30" | "90" | "all";
+	};
+	url: "/automations/results";
+};
+
+export type GetAutomationsResultsErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetAutomationsResultsError =
+	GetAutomationsResultsErrors[keyof GetAutomationsResultsErrors];
+
+export type GetAutomationsResultsResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationResults;
+	};
+};
+
+export type GetAutomationsResultsResponse =
+	GetAutomationsResultsResponses[keyof GetAutomationsResultsResponses];
+
+export type GetAutomationsSettingsData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: "/automations/settings";
+};
+
+export type GetAutomationsSettingsErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetAutomationsSettingsError =
+	GetAutomationsSettingsErrors[keyof GetAutomationsSettingsErrors];
+
+export type GetAutomationsSettingsResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationSettings;
+	};
+};
+
+export type GetAutomationsSettingsResponse =
+	GetAutomationsSettingsResponses[keyof GetAutomationsSettingsResponses];
+
+export type PatchAutomationsSettingsData = {
+	body: AdminAutomationSettingsUpdateInput;
+	path?: never;
+	query?: never;
+	url: "/automations/settings";
+};
+
+export type PatchAutomationsSettingsErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PatchAutomationsSettingsError =
+	PatchAutomationsSettingsErrors[keyof PatchAutomationsSettingsErrors];
+
+export type PatchAutomationsSettingsResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationSettings;
+	};
+};
+
+export type PatchAutomationsSettingsResponse =
+	PatchAutomationsSettingsResponses[keyof PatchAutomationsSettingsResponses];
+
+export type GetAutomationsTemplatesData = {
+	body?: never;
+	path?: never;
+	query?: {
+		/**
+		 * `true` = solo los archivados.
+		 */
+		archived?: boolean;
+	};
+	url: "/automations/templates";
+};
+
+export type GetAutomationsTemplatesErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetAutomationsTemplatesError =
+	GetAutomationsTemplatesErrors[keyof GetAutomationsTemplatesErrors];
+
+export type GetAutomationsTemplatesResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: Array<AdminAutomationTemplateRow>;
+	};
+};
+
+export type GetAutomationsTemplatesResponse =
+	GetAutomationsTemplatesResponses[keyof GetAutomationsTemplatesResponses];
+
+export type PostAutomationsTemplatesData = {
+	body: AdminAutomationTemplateCreateInput;
+	path?: never;
+	query?: never;
+	url: "/automations/templates";
+};
+
+export type PostAutomationsTemplatesErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PostAutomationsTemplatesError =
+	PostAutomationsTemplatesErrors[keyof PostAutomationsTemplatesErrors];
+
+export type PostAutomationsTemplatesResponses = {
+	/**
+	 * OK
+	 */
+	201: {
+		data: AdminAutomationTemplate;
+	};
+};
+
+export type PostAutomationsTemplatesResponse =
+	PostAutomationsTemplatesResponses[keyof PostAutomationsTemplatesResponses];
+
+export type DeleteAutomationsTemplatesIdData = {
+	body: AdminAutomationConfirmInput;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/templates/{id}";
+};
+
+export type DeleteAutomationsTemplatesIdErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type DeleteAutomationsTemplatesIdError =
+	DeleteAutomationsTemplatesIdErrors[keyof DeleteAutomationsTemplatesIdErrors];
+
+export type DeleteAutomationsTemplatesIdResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationDeleted;
+	};
+};
+
+export type DeleteAutomationsTemplatesIdResponse =
+	DeleteAutomationsTemplatesIdResponses[keyof DeleteAutomationsTemplatesIdResponses];
+
+export type GetAutomationsTemplatesIdData = {
+	body?: never;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/templates/{id}";
+};
+
+export type GetAutomationsTemplatesIdErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetAutomationsTemplatesIdError =
+	GetAutomationsTemplatesIdErrors[keyof GetAutomationsTemplatesIdErrors];
+
+export type GetAutomationsTemplatesIdResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationTemplate;
+	};
+};
+
+export type GetAutomationsTemplatesIdResponse =
+	GetAutomationsTemplatesIdResponses[keyof GetAutomationsTemplatesIdResponses];
+
+export type PatchAutomationsTemplatesIdData = {
+	body: AdminAutomationTemplateUpdateInput;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/templates/{id}";
+};
+
+export type PatchAutomationsTemplatesIdErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PatchAutomationsTemplatesIdError =
+	PatchAutomationsTemplatesIdErrors[keyof PatchAutomationsTemplatesIdErrors];
+
+export type PatchAutomationsTemplatesIdResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationTemplate;
+	};
+};
+
+export type PatchAutomationsTemplatesIdResponse =
+	PatchAutomationsTemplatesIdResponses[keyof PatchAutomationsTemplatesIdResponses];
+
+export type PutAutomationsTemplatesIdArchivedData = {
+	body: AdminAutomationArchivedInput;
+	path: {
+		id: string;
+	};
+	query?: never;
+	url: "/automations/templates/{id}/archived";
+};
+
+export type PutAutomationsTemplatesIdArchivedErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Conflict: the resource does not allow this operation in its current state.
+	 */
+	409: _Error;
+	/**
+	 * Payload too large: the request body exceeds the maximum size.
+	 */
+	413: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+	/**
+	 * Too many requests: rate limit exceeded.
+	 */
+	429: _Error;
+};
+
+export type PutAutomationsTemplatesIdArchivedError =
+	PutAutomationsTemplatesIdArchivedErrors[keyof PutAutomationsTemplatesIdArchivedErrors];
+
+export type PutAutomationsTemplatesIdArchivedResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: AdminAutomationTemplate;
+	};
+};
+
+export type PutAutomationsTemplatesIdArchivedResponse =
+	PutAutomationsTemplatesIdArchivedResponses[keyof PutAutomationsTemplatesIdArchivedResponses];
+
+export type GetAutomationsTriggersData = {
+	body?: never;
+	path?: never;
+	query?: never;
+	url: "/automations/triggers";
+};
+
+export type GetAutomationsTriggersErrors = {
+	/**
+	 * Missing or invalid credential.
+	 */
+	401: _Error;
+	/**
+	 * Insufficient role or resource not accessible.
+	 */
+	403: _Error;
+	/**
+	 * Resource does not exist or is out of scope.
+	 */
+	404: _Error;
+	/**
+	 * Request body/parameter validation failed.
+	 */
+	422: _Error;
+};
+
+export type GetAutomationsTriggersError =
+	GetAutomationsTriggersErrors[keyof GetAutomationsTriggersErrors];
+
+export type GetAutomationsTriggersResponses = {
+	/**
+	 * OK
+	 */
+	200: {
+		data: Array<AdminAutomationTrigger>;
+	};
+};
+
+export type GetAutomationsTriggersResponse =
+	GetAutomationsTriggersResponses[keyof GetAutomationsTriggersResponses];
 
 export type ClientOptions = {
 	baseUrl: "https://admin.appfreeticket.com/api/admin" | (string & {});
