@@ -1,0 +1,6 @@
+# pnpm 9 rejects this file without `packages`.
+packages:
+  - "."
+# `bun` downloads its binary in a postinstall; without this `bun test` cannot start.
+onlyBuiltDependencies:
+  - bun

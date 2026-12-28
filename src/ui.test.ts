@@ -11,9 +11,9 @@ import { UI_MIME, UI_PROTOCOL, UI_URI } from "./ui";
  * nothing and there is no visible error — which is why the wiring is tested.
  *
  * The view is also genuinely mounted (jsdom): it is ~150 lines of JS inside a
- * template literal that neither tsc nor biome looks at, and it renders
- * arbitrary API payloads. A string test would not have caught a broken escape
- * or branding overridden by the host theme.
+ * template literal that neither the type checker nor the linter looks at, and
+ * it renders arbitrary API payloads. A string test would not have caught a
+ * broken escape or branding overridden by the host theme.
  */
 function internals(server: McpServer) {
 	return server as unknown as {

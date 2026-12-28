@@ -6,8 +6,8 @@ import type {
 import { waitUntil } from "@vercel/functions";
 import {
 	type ClientInfo,
-	type ClientTag,
 	clientInfo,
+	type ClientTag,
 	resolveClient,
 	sanitize,
 } from "./client-headers";

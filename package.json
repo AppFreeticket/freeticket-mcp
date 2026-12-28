@@ -42,9 +42,11 @@
 		"sync-openapi": "tsx scripts/sync-openapi.ts",
 		"sync-openapi:admin": "FT_OPENAPI_URL=${FT_ADMIN_OPENAPI_URL:-https://admin.appfreeticket.com/api/admin/openapi.json} FT_OPENAPI_OUT=admin-openapi.json tsx scripts/sync-openapi.ts",
 		"sync-openapi:public": "FT_OPENAPI_URL=${FT_PUBLIC_OPENAPI_URL:-https://admin.appfreeticket.com/api/public/openapi.json} FT_OPENAPI_OUT=public-openapi.json tsx scripts/sync-openapi.ts",
-		"test": "vitest run",
-		"lint": "biome check .",
-		"typecheck": "tsc --noEmit",
+		"test": "bun test --parallel=5",
+		"lint": "bun lint",
+		"format": "bun fmt",
+		"format:check": "bun fmt --check",
+		"typecheck": "bun check",
 		"prepublishOnly": "pnpm build"
 	},
 	"dependencies": {
@@ -55,14 +57,13 @@
 		"zod": "^3.24.0"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.2.0",
 		"@hey-api/openapi-ts": "^0.64.0",
-		"@types/jsdom": "^28.0.3",
 		"@types/node": "^22.10.0",
+		"bun": "1.5.0",
+		"bun-types": "1.5.0",
 		"jsdom": "^30.0.1",
 		"tsup": "^8.4.0",
 		"tsx": "^4.19.0",
-		"typescript": "^5.7.0",
-		"vitest": "^4.1.9"
+		"typescript": "^5.7.0"
 	}
 }

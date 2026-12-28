@@ -7,15 +7,15 @@ import { cliConfig } from "./api";
 import {
 	ACCESS_PREFIX,
 	ACCESS_TTL,
+	checkRedirect,
 	CLIENT_PREFIX,
 	CODE_PREFIX,
-	checkRedirect,
 	consentPage,
 	open,
 	REFRESH_PREFIX,
 	REFRESH_TTL,
-	SESSION_TTL,
 	seal,
+	SESSION_TTL,
 	wantsReadOnly,
 } from "./oauth";
 import { buildServer, readOnlyView, toolNames } from "./server";
@@ -63,7 +63,7 @@ function stubRes() {
 		},
 		on: () => res,
 	};
-	// biome-ignore lint/suspicious/noExplicitAny: minimal ServerResponse stub.
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- minimal ServerResponse stub.
 	return { res: res as any, out };
 }
 

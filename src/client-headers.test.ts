@@ -28,6 +28,7 @@ describe("clientHeaders", () => {
 	});
 
 	it("reads the client lazily over stdio (known only after initialize)", () => {
+		// eslint-disable-next-line prefer-const -- read lazily before it is assigned.
 		let info: { name?: string; version?: string } | undefined;
 		const tag = { transport: "stdio" as const, info: () => info };
 		expect(clientHeaders(tag)["X-FT-Client-Name"]).toBeUndefined();

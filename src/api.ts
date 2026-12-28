@@ -520,8 +520,7 @@ export function recoveryHint(
 	retryAfter?: number,
 ): { hint: string; retryable: boolean } {
 	const details = body.error?.details as
-		| { activeWorkspaceId?: string; activeWorkspaceName?: string }
-		| undefined;
+		{ activeWorkspaceId?: string; activeWorkspaceName?: string } | undefined;
 	if (status === undefined)
 		return {
 			retryable: true,
@@ -642,7 +641,9 @@ export async function httpErrorResult(res: Response): Promise<ToolResult> {
 	let body: unknown = text;
 	try {
 		body = JSON.parse(text);
-	} catch {}
+	} catch {
+		// Not JSON: keep the raw text.
+	}
 	return errorResult(res.status, body, res.headers.get("retry-after"));
 }
 

@@ -30,8 +30,7 @@ function inputKeys(server: McpServer, tool: string): string[] {
 	// The SDK stores the schema already wrapped in a ZodObject: the tool keys
 	// live in `.shape`, not in the object itself.
 	const schema = reg?.inputSchema as
-		| { shape?: Record<string, unknown> }
-		| undefined;
+		{ shape?: Record<string, unknown> } | undefined;
 	return Object.keys(schema?.shape ?? {});
 }
 
@@ -66,8 +65,7 @@ function summaryWorkspaceAcceptsAList(server: McpServer): boolean {
 			>;
 		}
 	)._registeredTools.reports_summary?.inputSchema?.shape?.workspace as
-		| { safeParse: (v: unknown) => { success: boolean } }
-		| undefined;
+		{ safeParse: (v: unknown) => { success: boolean } } | undefined;
 	return schema?.safeParse(["a", "b"]).success === true;
 }
 

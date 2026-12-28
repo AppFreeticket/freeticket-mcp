@@ -35,7 +35,7 @@ leaks data, not for style.
 
 ## Rules
 
-- `pnpm typecheck` and `pnpm test` must pass; run them.
+- `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and `pnpm test` must pass; run them.
 - Report by severity with a `file:line` and a minimal fix. Do not rewrite more
   than needed.
 - If a change exposes sensitive data (buyer PII and the like) in a tool without

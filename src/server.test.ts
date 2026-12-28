@@ -61,17 +61,18 @@ describe("server instructions", () => {
 
 	// Every layer that lists the B2B tools (read-only included: the
 	// instructions only name reads) must have each tool they name.
-	it.each(
-		layers.filter(([, c, o]) => c.apiKey || o?.listProtected),
-	)("only name tools that exist: %s", async (_, creds, opts) => {
-		const client = await connect(creds, opts);
-		const { tools } = await client.listTools();
-		await client.close();
-		const names = new Set(tools.map((t) => t.name));
-		const mentioned = INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [];
-		expect(mentioned.length).toBeGreaterThan(0);
-		for (const name of mentioned) expect(names, name).toContain(name);
-	});
+	it.each(layers.filter(([, c, o]) => c.apiKey || o?.listProtected))(
+		"only name tools that exist: %s",
+		async (_, creds, opts) => {
+			const client = await connect(creds, opts);
+			const { tools } = await client.listTools();
+			await client.close();
+			const names = new Set(tools.map((t) => t.name));
+			const mentioned = INSTRUCTIONS.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [];
+			expect(mentioned.length).toBeGreaterThan(0);
+			for (const name of mentioned) expect(names, name).toContain(name);
+		},
+	);
 });
 
 describe("member post moderation", () => {

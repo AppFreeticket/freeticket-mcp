@@ -8,6 +8,7 @@ import {
 	okResult,
 	run,
 } from "../api";
+import { clientHeaders } from "../client-headers";
 import {
 	getApiKeys,
 	getArtists,
@@ -78,7 +79,6 @@ import {
 	getWebsite,
 	postMerchOrdersLookup,
 } from "../client/sdk.gen";
-import { clientHeaders } from "../client-headers";
 import { read, WEBHOOKS_PAUSED, write } from "../tool-meta";
 import { uiTool } from "../ui";
 import {

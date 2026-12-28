@@ -55,16 +55,16 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { type Creds, normalizeApiUrl } from "./api";
 import { FAVICON_SVG } from "./brand";
-import { type ClientTag, clientHeaders, clientInfo } from "./client-headers";
+import { clientHeaders, clientInfo, type ClientTag } from "./client-headers";
 import {
 	ACCESS_PREFIX,
 	ACCESS_TTL,
 	authServerMetadata,
+	checkRedirect,
 	CLIENT_PREFIX,
 	CLIENT_TTL,
 	CODE_PREFIX,
 	CODE_TTL,
-	checkRedirect,
 	consentPage,
 	type DeviceStart,
 	grantedScope,
@@ -73,10 +73,10 @@ import {
 	REFRESH_PREFIX,
 	REFRESH_TTL,
 	SCOPES,
-	SESSION_TTL,
-	type Sealed,
 	seal,
+	type Sealed,
 	sealedToCreds,
+	SESSION_TTL,
 	wantsReadOnly,
 } from "./oauth";
 import { buildServer, toolNames } from "./server";

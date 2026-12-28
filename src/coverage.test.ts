@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
 	operations,
 	root,
-	SPECS,
 	type SpecFile,
+	SPECS,
 	toolFiles,
 } from "./test-support/contract";
 

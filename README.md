@@ -451,7 +451,7 @@ Client names and versions keep only `[A-Za-z0-9._ -]` (anything else becomes
 pnpm install
 pnpm generate     # regenerates src/client/, src/admin-client/ and src/public-client/ from the specs
 pnpm dev          # runs the server over stdio
-pnpm typecheck && pnpm test
+pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
 ```
 
 Contracts this build targets: B2B **1.99.2**, superadmin **1.13.0**, public
