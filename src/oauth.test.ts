@@ -2,9 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
 	ACCESS_PREFIX,
+	checkRedirect,
 	CLIENT_PREFIX,
 	CODE_PREFIX,
-	checkRedirect,
 	consentPage,
 	isKnownCallback,
 	open,

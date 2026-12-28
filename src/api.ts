@@ -488,8 +488,7 @@ export function recoveryHint(
 	retryAfter?: number,
 ): { hint: string; retryable: boolean } {
 	const details = body.error?.details as
-		| { activeWorkspaceId?: string; activeWorkspaceName?: string }
-		| undefined;
+		{ activeWorkspaceId?: string; activeWorkspaceName?: string } | undefined;
 	if (status === undefined)
 		return {
 			retryable: true,

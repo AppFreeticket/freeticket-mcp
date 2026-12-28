@@ -2306,8 +2306,7 @@ export type CustomerOrderMercadoPagoConfig = {
 };
 
 export type CustomerOrderStartPayment =
-	| CustomerOrderPayment
-	| CustomerOrderMercadoPagoConfig;
+	CustomerOrderPayment | CustomerOrderMercadoPagoConfig;
 
 export type CustomerOrderMercadoPagoChargeRequest = {
 	/**
@@ -3308,12 +3307,7 @@ export type PaymentIntentRow = {
 	firstAt: string;
 	lastAt: string;
 	stage:
-		| "seatmap"
-		| "seats"
-		| "continue"
-		| "checkout"
-		| "payment"
-		| "purchased";
+		"seatmap" | "seats" | "continue" | "checkout" | "payment" | "purchased";
 	outcome:
 		| "NO_SALE"
 		| "REJECTED"
