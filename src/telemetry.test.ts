@@ -610,4 +610,34 @@ describe("hosted HTTP handler (end to end)", () => {
 		});
 		expect(JSON.stringify(sent)).not.toContain("ft_live_key");
 	});
+
+	it("/mcp/admin: layer admin, id by user, and the token in no event", async () => {
+		const realFetch = globalThis.fetch;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: string | Request, init?: RequestInit) => {
+				const url = typeof input === "string" ? input : input.url;
+				return url.startsWith("https://api.test")
+					? Response.json({ data: { userId: "user_1" } })
+					: realFetch(input, init);
+			}),
+		);
+		const { origin, settle } = await boot("phc_test");
+		const url = `${origin}/mcp/admin`;
+		const auth = { authorization: "Bearer ft_mcp_secret" };
+		expect((await initialize(url, auth)).status).toBe(200);
+		expect((await call(url, "admin_whoami", {}, auth)).status).toBe(200);
+		await settle();
+		const id = distinctIdFor("user_1", "-", SECRET);
+		expect(sent.map((e) => [e.event, e.distinctId])).toEqual([
+			["mcp_session_initialized", id],
+			["mcp_tool_called", id],
+		]);
+		for (const e of sent)
+			expect(e.properties).toMatchObject({
+				layer: "admin",
+				auth: "authenticated",
+			});
+		expect(JSON.stringify(sent)).not.toMatch(/ft_mcp_|user_1/);
+	});
 });

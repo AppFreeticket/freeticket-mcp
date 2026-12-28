@@ -52,8 +52,8 @@ const CRM_READ_ONLY =
 	"is not done from the MCP but with the CLI (`ft admin crm`) or the dashboard.";
 
 /**
- * Superadmin tools (/api/admin, cross-tenant). Registered only when
- * FT_ADMIN_TOKEN or FT_ADMIN_SESSION is set. Covers reads + writes (Wave C): workspaces, users,
+ * Superadmin tools (/api/admin, cross-tenant). Registered only with an admin
+ * credential (stdio, or OAuth on /mcp/admin). Covers reads + writes (Wave C): workspaces, users,
  * impersonation, platform plans and feature flags. From the master CRM only
  * the reads: the writes (`x-ft-mcp: { expose: false }` in the contract) send
  * real emails and WhatsApp messages to customers and are left out on purpose.
@@ -61,7 +61,15 @@ const CRM_READ_ONLY =
  * sending, marking them paid or attaching receipts moves organizers' money
  * and stays in the CLI (`ft admin settlements`).
  */
-export function registerAdminTools(server: McpServer, client: Client): void {
+export function registerAdminTools(
+	server: McpServer,
+	client: Client,
+	opts: {
+		/** false on /mcp/admin: the result carries a live token for another
+		 * account, and there it would stay in the chat. */
+		impersonation?: boolean;
+	} = {},
+): void {
 	server.tool(
 		"admin_whoami",
 		"Identity of the superadmin in the active session (GET /api/admin/me).",
@@ -273,26 +281,28 @@ export function registerAdminTools(server: McpServer, client: Client): void {
 		async ({ id, ...body }) =>
 			run(patchUsersId({ path: { id }, body, client })),
 	);
-	server.tool(
-		"admin_impersonate",
-		"Only issues a short-lived token (15 minutes) for a user or a workspace's " +
-			"owner; it does not open the dashboard or change this session " +
-			`(POST /api/admin/impersonate). The issue is audited.${CONFIRM}`,
-		{
-			targetUserId: z.string().optional().describe("User to impersonate"),
-			workspaceId: z.string().optional().describe("Context workspace"),
-		},
-		write("admin_impersonate", { destructive: true }),
-		async (body) => run(postImpersonate({ body, client })),
-	);
-	server.tool(
-		"admin_impersonate_stop",
-		"Records in the audit log that the impersonation ended " +
-			"(POST /api/admin/impersonate/stop). It does not revoke the token, which " +
-			"expires on its own.",
-		write("admin_impersonate_stop", { destructive: false }),
-		async () => run(postImpersonateStop({ client })),
-	);
+	if (opts.impersonation !== false) {
+		server.tool(
+			"admin_impersonate",
+			"Only issues a short-lived token (15 minutes) for a user or a workspace's " +
+				"owner; it does not open the dashboard or change this session " +
+				`(POST /api/admin/impersonate). The issue is audited.${CONFIRM}`,
+			{
+				targetUserId: z.string().optional().describe("User to impersonate"),
+				workspaceId: z.string().optional().describe("Context workspace"),
+			},
+			write("admin_impersonate", { destructive: true }),
+			async (body) => run(postImpersonate({ body, client })),
+		);
+		server.tool(
+			"admin_impersonate_stop",
+			"Records in the audit log that the impersonation ended " +
+				"(POST /api/admin/impersonate/stop). It does not revoke the token, which " +
+				"expires on its own.",
+			write("admin_impersonate_stop", { destructive: false }),
+			async () => run(postImpersonateStop({ client })),
+		);
+	}
 
 	// ── Platform plans and feature flags ─────────────────────────────────────
 	uiTool(

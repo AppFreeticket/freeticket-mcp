@@ -89,10 +89,29 @@ either; prefer a read-only key (`ft login --read-only`) on shared machines.
 
 ### Superadmin tools (FreeTicket team only)
 
-Use `FT_ADMIN_TOKEN`: a platform service token, created in the Maestro under
-**MCP** (`https://admin.appfreeticket.com/dashboard/master/mcp`) and shown only
-once. It belongs to a superadmin account and stops working if that account
-stops being one.
+Paste `https://mcp.appfreeticket.com/mcp/admin` as a custom connector (claude.ai
+→ Settings → Connectors → **Add custom connector**, Client ID and Secret empty)
+and sign in with your admin account. There is no token to create or copy. In
+Claude Code:
+
+```bash
+claude mcp add --scope user --transport http freeticket-admin \
+  https://mcp.appfreeticket.com/mcp/admin
+```
+
+- Sign-in and approval happen in free-admin, with the panel's session. Only a
+  superadmin account can approve, and each request checks that it still is one.
+- It lists `admin_*` and nothing else, except `admin_impersonate` and
+  `admin_impersonate_stop`, which are stdio only: the first returns a token that
+  would stay in the chat. `/mcp` and `/mcp/public` never list `admin_*`.
+- It takes only the token of that sign-in: a pasted `ft_admin_` token or an API
+  key is a 401.
+
+**Automation (CI, scripts): `FT_ADMIN_TOKEN` over stdio.** A platform service
+token, created in the Maestro under **MCP**
+(`https://admin.appfreeticket.com/dashboard/master/mcp`) and shown only once. It
+belongs to a superadmin account and stops working if that account stops being
+one.
 
 ```bash
 claude mcp add --scope user --transport stdio --env FT_ADMIN_TOKEN=ft_admin_... \
@@ -102,8 +121,7 @@ claude mcp add --scope user --transport stdio --env FT_ADMIN_TOKEN=ft_admin_... 
 - The token goes as `Authorization: Bearer` and wins over `FT_ADMIN_SESSION`
   (the value of the panel's session cookie, which expires with it). They are
   never sent together.
-- Only over stdio: the hosted server reads neither variable and never lists
-  `admin_*`.
+- Only over stdio: the hosted server reads neither variable.
 - `FT_READ_ONLY=1` leaves only the queries.
 - If `ft login` was run on that computer, the B2B tools of that account are
   listed too.
@@ -133,6 +151,7 @@ many workspaces without crossing sessions. Endpoints:
 | `POST /mcp` | optional Bearer (OAuth access token issued by this server) | No token: `public_*`, and the B2B tools are listed but a call answers 401 + `WWW-Authenticate` (lazy auth: Claude shows its Connect card). With a token: `public_*` + B2B (only reads with scope `read`) |
 | `POST /mcp` + `X-Customer-Session` | buyer session header | adds `customer_*` (with or without a Bearer) |
 | `POST /mcp/public` | none | `public_*` only (buyer-side agents) |
+| `POST /mcp/admin` | Bearer issued by free-admin (`ft_mcp_…`), required even to list | `admin_*` only, without impersonation (FreeTicket team). No valid token: 401 + `WWW-Authenticate`. If free-admin cannot check it: 503, so the client retries instead of signing out |
 
 ### Connecting from claude.ai (Add custom connector)
 
@@ -151,7 +170,8 @@ headers). Steps:
    scope `read`) for a read-only connection: only read tools are registered.
    The page never asks for an API key (removed in the OpenAI app review): for
    CI, or to tie a connection to a single workspace, use stdio with
-   `FT_API_KEY` / `FT_WORKSPACE_ID`. `admin_*` is stdio-only (`FT_ADMIN_TOKEN`).
+   `FT_API_KEY` / `FT_WORKSPACE_ID`. `admin_*` is a separate connector
+   (`/mcp/admin`, see [above](#superadmin-tools-freeticket-team-only)).
 4. Tokens: access 1 h, refresh 30 days rotated on every use, session capped at
    90 days from sign-in (refresh tokens issued before 0.24.0 get at most 30
    more days). Each refresh re-checks the API key with free-admin,
@@ -163,7 +183,10 @@ headers). Steps:
 
 The full standard flow: RFC 9728/8414 discovery → `/register` → `/authorize`
 (PKCE S256) → `/token` (with refresh). `FT_OAUTH_ISSUER` delegates all of it to
-an external AS (for instance, once `free-admin` publishes its own).
+an external AS (for instance, once `free-admin` publishes its own). It does not
+affect `/mcp/admin`, whose authorization server is always the origin of
+`FT_API_URL`; its metadata is at
+`/.well-known/oauth-protected-resource/mcp/admin`.
 
 ### Direct auth (curl, your own clients)
 
@@ -188,6 +211,8 @@ Vercel, the standalone server uses the socket address):
 | What | Limit |
 |---|---|
 | Anonymous `/mcp`, `/mcp/public` | `MCP_ANON_RPM` per minute (default 120) |
+| `/mcp/admin` without a usable token | shares the anonymous limit |
+| `/mcp/admin` with a token | 600 per minute |
 | Consent page: `GET`/`POST /authorize`, `/device-start`, `/device-token` | 60 per minute |
 | Device flows started (`/device-start`) | 5 per 10 minutes |
 | `/token` | 600 per minute (it comes from the client's backend: one IP, many users) |
@@ -318,13 +343,13 @@ touches the payment: `public_orders_create` returns the Mercado Pago link for
 the human to pay. Checkout scope: general admission (not seated, not
 members-only).
 
-**Superadmin `/api/admin`** (stdio only, with `FT_ADMIN_TOKEN` or `FT_ADMIN_SESSION`):
+**Superadmin `/api/admin`** (`/mcp/admin`, or stdio with `FT_ADMIN_TOKEN` or `FT_ADMIN_SESSION`):
 
 | Domain | Tools |
 |---|---|
 | Session / audit | `admin_whoami` · `admin_audit_log` · `admin_tokens` |
 | Workspaces | `admin_workspaces` · `admin_workspaces_get` · `admin_workspaces_create` · `admin_workspaces_update` (includes `webTemplate` / `customDomain`) · `admin_workspaces_plan_get` · `admin_workspaces_assign_plan` · `admin_workspaces_suspend` · `admin_workspaces_restore` · `admin_workspaces_delete` |
-| Users | `admin_users` · `admin_users_get` · `admin_users_update` · `admin_impersonate` · `admin_impersonate_stop` |
+| Users | `admin_users` · `admin_users_get` · `admin_users_update` · `admin_impersonate` · `admin_impersonate_stop` (both stdio only) |
 | Platform plans | `admin_platform_plans_list` · `admin_platform_plans_get` · `admin_platform_plans_create` · `admin_platform_plans_update` |
 | Feature flags | `admin_feature_flags_list` · `admin_feature_flags_set` |
 | CRM master (reads only) | `admin_crm_campaigns` · `admin_crm_campaigns_get` · `admin_crm_audience_preview` (counts, sends nothing) · `admin_crm_quota` · `admin_crm_options` · `admin_crm_events` · `admin_crm_event_dates` · `admin_crm_organizations` · `admin_crm_suppressions` (masked emails) |
@@ -415,9 +440,9 @@ each tool call. A client that drops it still works; its calls are reported as
 (your machine) nothing is captured, token or not.
 
 - `mcp_session_initialized`: `mcp_client_name`, `mcp_client_version`,
-  `protocol_version`, `layer` (`public` anonymous / `b2b` authenticated),
-  `auth` (`anonymous` / `authenticated`), `endpoint` (`/mcp` or
-  `/mcp/public`), `read_only`, `customer_session`, `server_version`,
+  `protocol_version`, `layer` (`public` anonymous / `b2b` authenticated /
+  `admin` on `/mcp/admin`), `auth` (`anonymous` / `authenticated`), `endpoint`
+  (`/mcp`, `/mcp/public` or `/mcp/admin`), `read_only`, `customer_session`, `server_version`,
   `transport`, `workspace_id` (when the connection is pinned to one).
 - `mcp_tool_called`: `tool`, `layer` (`public` / `b2b` / `customer` /
   `admin`, from the tool prefix), `mcp_client_name`, `mcp_client_version`,
@@ -427,7 +452,7 @@ each tool call. A client that drops it still works; its calls are reported as
 
 Tool arguments and results are **never** captured. The distinct id is an
 HMAC (keyed with `MCP_TOKEN_SECRET`) of the connection's API key
-(authenticated) or the random MCP session id (anonymous); person profiles are
+(authenticated), of the admin's user id (`/mcp/admin`) or the random MCP session id (anonymous); person profiles are
 off (`$process_person_profile: false`). These ids do not join with the persons
 of free-admin's `api_request` event. Events are sent after the response, kept
 alive with `waitUntil` (`@vercel/functions`), with a 2 s request timeout, one

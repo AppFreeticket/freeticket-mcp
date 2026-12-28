@@ -14,10 +14,12 @@ export interface Creds {
 	apiUrl: string;
 	// Absent = anonymous session: the public B2C tools only (public_*). With a
 	// key the B2B tools are added; with an adminToken or adminSession, the
-	// admin_* ones (stdio only: the hosted server never fills in either).
+	// admin_* ones (the hosted server only fills in adminToken, on /mcp/admin,
+	// with the OAuth token of the request).
 	apiKey?: string;
 	workspaceId?: string;
-	/** Platform service token (PAT), sent as `Authorization: Bearer`. Wins over adminSession. */
+	/** Platform service token (PAT) or, on /mcp/admin, free-admin's OAuth access
+	 * token. Sent as `Authorization: Bearer`; wins over adminSession. */
 	adminToken?: string;
 	/** SUPER_ADMIN better-auth session, sent as a cookie. */
 	adminSession?: string;

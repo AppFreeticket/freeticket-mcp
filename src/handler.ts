@@ -19,6 +19,12 @@
  *                      the customer_* layer (with or without a Bearer).
  *   POST /mcp/public   anonymous: public B2C tools only (the buyer has no
  *                      cuenta). Para agentes compradores.
+ *   POST /mcp/admin    admin_* tools only, without impersonation (FreeTicket
+ *                      team). Its authorization
+ *                      server is free-admin, not the embedded one: it takes
+ *                      free-admin's own access tokens (`ft_mcp_…`), checks each
+ *                      request against GET /api/admin/me and forwards the token
+ *                      as is. No anonymous mode, not even to list tools.
  * Anonymous requests and the OAuth endpoints are rate limited per client IP
  * (see RateLimiter), best-effort and per instance.
  *
@@ -27,7 +33,8 @@
  * with refresh. Stateless tokens sealed with MCP_TOKEN_SECRET — no database.
  *
  * Env:
- *   FT_API_URL        B2B/admin API base (default https://admin.appfreeticket.com)
+ *   FT_API_URL        B2B/admin API base (default https://admin.appfreeticket.com);
+ *                     its origin is also the authorization server of /mcp/admin
  *   MCP_PUBLIC_URL    public URL of the /mcp endpoint (for the issuer and
  *                     `resource`); without it, derived from Host + X-Forwarded-Proto
  *   MCP_TOKEN_SECRET  secret that seals the tokens. Required on Vercel (production
@@ -94,6 +101,11 @@ import {
 const API_URL = normalizeApiUrl(
 	process.env.FT_API_URL ?? "https://admin.appfreeticket.com",
 );
+/** Resource path of the super-admin MCP; its OAuth server is free-admin. */
+const ADMIN_PATH = "/mcp/admin";
+/** Access tokens free-admin issues for ADMIN_PATH. Nothing else opens it: not a
+ * PAT (`ft_admin_`), an API key or a token of /mcp (`ftmcp_`). */
+const ADMIN_ACCESS_PREFIX = "ft_mcp_";
 const REQUIRE_AUTH = process.env.MCP_REQUIRE_AUTH === "1";
 const ANON_RPM = Number(process.env.MCP_ANON_RPM) || 120;
 const EXTERNAL_ISSUER = process.env.FT_OAUTH_ISSUER?.replace(/\/$/, "");
@@ -199,6 +211,9 @@ const deviceStartLimiter = new RateLimiter(5, 10 * 60_000);
 /** /token is called from the MCP client's backend (claude.ai, ChatGPT), so one
  * IP is many users: a generous ceiling against a single abuser. */
 const tokenIpLimiter = new RateLimiter(600);
+/** /mcp/admin with a Bearer: each request calls free-admin's /me, and any string
+ * with the right prefix gets that far. Same ceiling and reason as /token. */
+const adminIpLimiter = new RateLimiter(600);
 /** Each refresh calls free-admin's /me: bounds the fan-out of one token. */
 const refreshLimiter = new RateLimiter(6);
 
@@ -371,6 +386,34 @@ async function checkKey(
 	return { status: "ok", scope: me.data?.scope === "read" ? "read" : "write" };
 }
 
+type AdminCheck =
+	| { status: "ok"; userId: string }
+	| { status: "invalid" }
+	| { status: "unavailable" };
+
+/**
+ * Validates an admin access token against free-admin (GET /api/admin/me). Only
+ * its 401 means the token is dead: a 401 from us disconnects the user, so
+ * anything else that is not the expected identity is `unavailable`.
+ */
+async function checkAdminToken(token: string): Promise<AdminCheck> {
+	const r = await fetch(`${API_URL}/api/admin/me`, {
+		headers: { ...HTTP_HEADERS, Authorization: `Bearer ${token}` },
+		redirect: "manual",
+		signal: AbortSignal.timeout(10_000),
+	}).catch(() => null);
+	if (r?.status === 401) return { status: "invalid" };
+	const me = r?.ok
+		? ((await r.json().catch(() => null)) as {
+				data?: { userId?: unknown };
+			} | null)
+		: null;
+	const userId = me?.data?.userId;
+	return typeof userId === "string" && userId
+		? { status: "ok", userId }
+		: { status: "unavailable" };
+}
+
 /** Seals an authorization code bound to the PKCE challenge and the redirect. */
 function mintCode(
 	creds: { apiKey: string; workspaceId?: string; readOnly: boolean },
@@ -464,7 +507,11 @@ async function handleMcp(
 	res: ServerResponse,
 	creds: Creds,
 	body: unknown,
-	opts: { listProtected?: boolean } = {},
+	opts: {
+		listProtected?: boolean;
+		/** /mcp/admin: who signed in. Serves admin_* only. */
+		adminUserId?: string;
+	} = {},
 ): Promise<void> {
 	// Stateless, so the client's identity rides in the session id we hand out
 	// on initialize (see McpSession in src/telemetry.ts).
@@ -480,8 +527,13 @@ async function handleMcp(
 	const telemetry: SessionTelemetry | undefined = ANALYTICS && {
 		analytics: ANALYTICS,
 		client,
-		distinctId: distinctIdFor(creds.apiKey, session.id, TOKEN_SECRET),
-		auth: creds.apiKey ? "authenticated" : "anonymous",
+		// The admin by user id: their access token changes every hour.
+		distinctId: distinctIdFor(
+			opts.adminUserId ?? creds.apiKey,
+			session.id,
+			TOKEN_SECRET,
+		),
+		auth: creds.apiKey || opts.adminUserId ? "authenticated" : "anonymous",
 		...(creds.workspaceId ? { workspaceId: creds.workspaceId } : {}),
 	};
 	if (init) {
@@ -496,7 +548,14 @@ async function handleMcp(
 			});
 	}
 	// Stateless: new server + transport per request, closed when done.
-	const mcp = buildServer({ ...creds, client }, { ...opts, telemetry });
+	const mcp = buildServer(
+		{ ...creds, client },
+		{
+			listProtected: opts.listProtected,
+			adminOnly: !!opts.adminUserId,
+			telemetry,
+		},
+	);
 	const transport = new StreamableHTTPServerTransport({
 		sessionIdGenerator: undefined,
 		enableJsonResponse: true,
@@ -557,6 +616,19 @@ export async function handleHttp(
 			res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
 			res.end(OPENAI_APPS_CHALLENGE);
 			return;
+		}
+
+		// RFC 9728 discovery of /mcp/admin: free-admin is its authorization server.
+		if (
+			req.method === "GET" &&
+			url.pathname === `/.well-known/oauth-protected-resource${ADMIN_PATH}`
+		) {
+			return json(res, 200, {
+				resource: `${origin}${ADMIN_PATH}`,
+				authorization_servers: [new URL(API_URL).origin],
+				bearer_methods_supported: ["header"],
+				scopes_supported: ["admin"],
+			});
 		}
 
 		// RFC 9728 discovery — claude.ai may request it with a suffix (/…/mcp).
@@ -856,6 +928,46 @@ export async function handleHttp(
 			});
 			res.end(FAVICON_SVG);
 			return;
+		}
+
+		if (url.pathname === ADMIN_PATH) {
+			// POST only, as in /mcp below.
+			if (req.method !== "POST") {
+				res.writeHead(405, { allow: "POST, OPTIONS" }).end();
+				return;
+			}
+			const token = /^Bearer (.*)$/
+				.exec(req.headers.authorization ?? "")?.[1]
+				.trim();
+			const usable = !!token?.startsWith(ADMIN_ACCESS_PREFIX);
+			const wait = (usable ? adminIpLimiter : anonLimiter).check(clientIp(req));
+			if (wait) return tooMany(res, wait, { error: "rate_limited" });
+			const check: AdminCheck =
+				usable && token ? await checkAdminToken(token) : { status: "invalid" };
+			if (check.status === "unavailable")
+				return json(res, 503, { error: "temporarily_unavailable" });
+			if (check.status === "invalid") {
+				res.writeHead(401, {
+					"content-type": "application/json",
+					// RFC 6750: the error code only when a token was presented.
+					"www-authenticate": `Bearer ${token ? 'error="invalid_token", ' : ""}resource_metadata="${origin}/.well-known/oauth-protected-resource${ADMIN_PATH}"`,
+				});
+				res.end(
+					JSON.stringify({
+						error: token ? "invalid_token" : "unauthorized",
+						error_description:
+							"Sign in with your FreeTicket admin account through OAuth. Pasted tokens and API keys are not accepted here.",
+					}),
+				);
+				return;
+			}
+			return await handleMcp(
+				req,
+				res,
+				{ apiUrl: API_URL, adminToken: token },
+				asJson(await readBody(req)),
+				{ adminUserId: check.userId },
+			);
 		}
 
 		const isMcp = url.pathname === "/mcp" || url.pathname === "/mcp/public";
