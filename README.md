@@ -79,13 +79,40 @@ source (`git clone`, `pnpm install && pnpm build`) and point the client at
 
 Config precedence: env > `~/.freeticket/config.json` > default. Variables:
 `FT_API_URL` (base, without `/api/v1`), `FT_API_KEY`, `FT_WORKSPACE_ID`,
-`FT_ADMIN_SESSION` (enables the `admin_*` tools of the superadmin contract
-`/api/admin`), `FT_CUSTOMER_SESSION` (a buyer session: enables `customer_*`),
+`FT_ADMIN_TOKEN` or `FT_ADMIN_SESSION` (enable the `admin_*` tools of the
+superadmin contract `/api/admin`, see below), `FT_CUSTOMER_SESSION` (a buyer session: enables `customer_*`),
 `FT_READ_ONLY=1` (registers only the read-only tools).
 
 The stored session is the `ft` CLI's `~/.freeticket/config.json`: plaintext
 JSON, mode 0600. The CLI does not use the OS keychain, so this server cannot
 either; prefer a read-only key (`ft login --read-only`) on shared machines.
+
+### Superadmin tools (FreeTicket team only)
+
+Use `FT_ADMIN_TOKEN`: a platform service token, created in the Maestro under
+**MCP** (`https://admin.appfreeticket.com/dashboard/master/mcp`) and shown only
+once. It belongs to a superadmin account and stops working if that account
+stops being one.
+
+```bash
+claude mcp add --scope user --transport stdio --env FT_ADMIN_TOKEN=ft_admin_... \
+  freeticket-admin -- node /absolute/path/to/freeticket-mcp/dist/index.js
+```
+
+- The token goes as `Authorization: Bearer` and wins over `FT_ADMIN_SESSION`
+  (the value of the panel's session cookie, which expires with it). They are
+  never sent together.
+- Only over stdio: the hosted server reads neither variable and never lists
+  `admin_*`.
+- `FT_READ_ONLY=1` leaves only the queries.
+- If `ft login` was run on that computer, the B2B tools of that account are
+  listed too.
+
+**Automations send real messages.** `admin_automations_flows_activate` and
+resuming with `admin_automations_set_paused` email and message customers. Both
+need the figures of a simulation and `confirm: true`, which the assistant may
+send only after showing them to you and getting your yes; this server never
+adds it. Pausing is immediate.
 
 ## Remote use over URL (HTTP)
 
@@ -124,7 +151,7 @@ headers). Steps:
    scope `read`) for a read-only connection: only read tools are registered.
    The page never asks for an API key (removed in the OpenAI app review): for
    CI, or to tie a connection to a single workspace, use stdio with
-   `FT_API_KEY` / `FT_WORKSPACE_ID`. `admin_*` is stdio-only.
+   `FT_API_KEY` / `FT_WORKSPACE_ID`. `admin_*` is stdio-only (`FT_ADMIN_TOKEN`).
 4. Tokens: access 1 h, refresh 30 days rotated on every use, session capped at
    90 days from sign-in (refresh tokens issued before 0.24.0 get at most 30
    more days). Each refresh re-checks the API key with free-admin,
@@ -291,7 +318,7 @@ touches the payment: `public_orders_create` returns the Mercado Pago link for
 the human to pay. Checkout scope: general admission (not seated, not
 members-only).
 
-**Superadmin `/api/admin`** (only with `FT_ADMIN_SESSION`):
+**Superadmin `/api/admin`** (stdio only, with `FT_ADMIN_TOKEN` or `FT_ADMIN_SESSION`):
 
 | Domain | Tools |
 |---|---|
@@ -302,6 +329,10 @@ members-only).
 | Feature flags | `admin_feature_flags_list` · `admin_feature_flags_set` |
 | CRM master (reads only) | `admin_crm_campaigns` · `admin_crm_campaigns_get` · `admin_crm_audience_preview` (counts, sends nothing) · `admin_crm_quota` · `admin_crm_options` · `admin_crm_events` · `admin_crm_event_dates` · `admin_crm_organizations` · `admin_crm_suppressions` (masked emails) |
 | Settlements (reads only) | `admin_settlements_list` · `admin_settlements_get` |
+| Automations: flows | `admin_automations_triggers` · `admin_automations_options` · `admin_automations_flows` · `admin_automations_flows_get` · `admin_automations_flows_create` · `admin_automations_flows_update` · `admin_automations_flows_duplicate` · `admin_automations_flows_move` · `admin_automations_flows_set_archived` · `admin_automations_flows_delete` · `admin_automations_flows_simulate` (enrolls nobody) · `admin_automations_flows_activate` (sends real messages) · `admin_automations_flows_pause` |
+| Automations: steps | `admin_automations_steps_add` · `admin_automations_steps_update` · `admin_automations_steps_set_enabled` · `admin_automations_steps_delete` |
+| Automations: email templates | `admin_automations_templates` · `admin_automations_templates_get` · `admin_automations_templates_create` · `admin_automations_templates_update` · `admin_automations_templates_set_archived` · `admin_automations_templates_delete` |
+| Automations: results and settings | `admin_automations_results` · `admin_automations_flows_results` · `admin_automations_settings` · `admin_automations_settings_update` · `admin_automations_set_paused` (resuming sends real messages) |
 
 Launching, advancing or stopping batches and cancelling CRM campaigns is not
 exposed: those operations send real email and WhatsApp to buyers. The contract
@@ -423,7 +454,7 @@ pnpm dev          # runs the server over stdio
 pnpm typecheck && pnpm test
 ```
 
-Contracts this build targets: B2B **1.99.2**, superadmin **1.12.0**, public
+Contracts this build targets: B2B **1.99.2**, superadmin **1.13.0**, public
 **0.13.1**. All three are served by `free-admin` and are the only source of
 truth, on separate semver lineages. To propagate a backend change, use the
 `contract-sync` agent from the

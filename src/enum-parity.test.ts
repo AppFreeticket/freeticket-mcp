@@ -86,7 +86,7 @@ function contractValues(file: string, where: string[]): Values {
 }
 
 const specOf = (toolFile: string) =>
-	toolFile === "admin.ts"
+	toolFile.startsWith("admin")
 		? "admin-openapi.json"
 		: toolFile === "public.ts"
 			? "public-openapi.json"

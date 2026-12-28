@@ -2,7 +2,7 @@
 	"openapi": "3.1.0",
 	"info": {
 		"title": "FreeTicket Admin API",
-		"version": "1.12.0",
+		"version": "1.13.0",
 		"description": "API REST de superadmin de FreeTicket (cross-tenant). Autenticación por sesión de plataforma (staff con rol SUPER_ADMIN) o por service token (PAT) vía `Authorization: Bearer <token>` — NO usa API key de tenant. Aislada del contrato B2B /api/v1."
 	},
 	"servers": [
@@ -382,6 +382,7 @@
 						"session": []
 					}
 				],
+				"x-ft-destructive": true,
 				"parameters": [
 					{
 						"name": "id",
@@ -481,6 +482,7 @@
 						"session": []
 					}
 				],
+				"x-ft-destructive": true,
 				"parameters": [
 					{
 						"name": "id",
@@ -651,6 +653,7 @@
 						"session": []
 					}
 				],
+				"x-ft-destructive": true,
 				"parameters": [
 					{
 						"name": "id",
@@ -752,6 +755,7 @@
 						"session": []
 					}
 				],
+				"x-ft-destructive": true,
 				"parameters": [
 					{
 						"name": "id",
@@ -1128,6 +1132,7 @@
 						"session": []
 					}
 				],
+				"x-ft-destructive": true,
 				"parameters": [
 					{
 						"name": "id",
@@ -1229,6 +1234,7 @@
 						"session": []
 					}
 				],
+				"x-ft-destructive": true,
 				"requestBody": {
 					"required": true,
 					"content": {
@@ -1627,6 +1633,7 @@
 						"session": []
 					}
 				],
+				"x-ft-destructive": true,
 				"parameters": [
 					{
 						"name": "id",
@@ -1821,6 +1828,7 @@
 						"session": []
 					}
 				],
+				"x-ft-destructive": true,
 				"parameters": [
 					{
 						"name": "key",
@@ -5169,6 +5177,2931 @@
 					}
 				}
 			}
+		},
+		"/automations/flows": {
+			"get": {
+				"operationId": "getAutomationsFlows",
+				"tags": ["automations"],
+				"summary": "Listar los flujos en orden de prioridad",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "archived",
+						"in": "query",
+						"required": false,
+						"description": "`true` = solo los archivados.",
+						"schema": {
+							"type": "boolean",
+							"default": false
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/AdminAutomationFlowRow"
+											}
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "postAutomationsFlows",
+				"tags": ["automations"],
+				"summary": "Crear un flujo en borrador (ESCRITURA)",
+				"description": "Nace apagado, sin pasos y al final de la lista. Descripción, audiencia, prioridad y espera de re-entrada se ajustan con `PATCH /automations/flows/{id}`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationFlowCreateInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationFlow"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}": {
+			"get": {
+				"operationId": "getAutomationsFlowsId",
+				"tags": ["automations"],
+				"summary": "Ver un flujo con sus pasos y lo que le falta",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationFlow"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"operationId": "patchAutomationsFlowsId",
+				"tags": ["automations"],
+				"summary": "Editar los ajustes de un flujo (ESCRITURA)",
+				"description": "Edición parcial; `updatedAt` es obligatorio y si el flujo cambió responde 409 `STALE_VERSION`. Con el flujo encendido no se puede cambiar cuándo empieza, quién entra ni la espera de re-entrada (409: hay que pausarlo), y cambiar `priority` exige `confirm: true`. `audience` se reemplaza entera; un filtro que el disparador no admite responde 422, también si lo dejaría afuera un cambio de disparador.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationFlowUpdateInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationFlow"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteAutomationsFlowsId",
+				"tags": ["automations"],
+				"summary": "Borrar un flujo sin historial (ESCRITURA, irreversible)",
+				"description": "Exige `confirm: true`. 409 si está encendido o si ya entró gente: en ese caso se archiva. Las plantillas de correo no se borran.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationConfirmInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationDeleted"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/activate": {
+			"post": {
+				"operationId": "postAutomationsFlowsIdActivate",
+				"tags": ["automations"],
+				"summary": "Encender un flujo (ESCRITURA: envía mensajes reales)",
+				"description": "Exige `confirm: true` y lo que la persona aprobó en `GET /automations/flows/{id}/simulation`: `expectedCount`, `expectedInside` (los que ya están adentro vuelven a recibir mensajes) y `version`; con `capped: true`, también `expectedCapped: true`. El servidor vuelve a contar: si hoy alcanza a más gente responde 409 `COUNT_CHANGED` con las cifras en `error.details` y no enciende. 409 `STALE_VERSION` si el flujo, uno de sus correos o los ajustes cambiaron desde la simulación. En los dos casos hay que simular otra vez y volver a preguntarle a la persona. 422 `FLOW_INCOMPLETE` si le falta algo. Con la pausa de todo puesta (`globallyPaused`) queda encendido pero no sale nada.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationFlowActivateInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationActivation"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/archived": {
+			"put": {
+				"operationId": "putAutomationsFlowsIdArchived",
+				"tags": ["automations"],
+				"summary": "Archivar o restaurar un flujo (ESCRITURA)",
+				"description": "Archivar lo frena: no sale nada más. Restaurar lo deja pausado o en borrador, nunca encendido.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationArchivedInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationFlow"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/duplicate": {
+			"post": {
+				"operationId": "postAutomationsFlowsIdDuplicate",
+				"tags": ["automations"],
+				"summary": "Duplicar un flujo en borrador (ESCRITURA)",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"201": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationFlow"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/move": {
+			"post": {
+				"operationId": "postAutomationsFlowsIdMove",
+				"tags": ["automations"],
+				"summary": "Subir o bajar la prioridad de un flujo (ESCRITURA)",
+				"description": "Renumera la lista. Si cambia el orden entre dos flujos encendidos, o deshace un empate entre ellos, exige `confirm: true`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationFlowMoveInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationFlowPosition"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/pause": {
+			"post": {
+				"operationId": "postAutomationsFlowsIdPause",
+				"tags": ["automations"],
+				"summary": "Pausar un flujo (ESCRITURA)",
+				"description": "No pide confirmación. No entra nadie ni sale nada; quienes están adentro esperan. Si no estaba encendido, no cambia nada.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationFlow"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/results": {
+			"get": {
+				"operationId": "getAutomationsFlowsIdResults",
+				"tags": ["automations"],
+				"summary": "Resultados de un flujo y de cada paso",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "days",
+						"in": "query",
+						"required": false,
+						"description": "Quienes entraron en los últimos N días; `all` = desde siempre.",
+						"schema": {
+							"type": "string",
+							"enum": ["7", "30", "90", "all"],
+							"default": "30"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationFlowResults"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/simulation": {
+			"get": {
+				"operationId": "getAutomationsFlowsIdSimulation",
+				"tags": ["automations"],
+				"summary": "Simular: cuántos entrarían hoy al flujo",
+				"description": "Solo lee. Trae lo que pide `POST /automations/flows/{id}/activate`: `count`, `inside`, `capped` y `version`. Muéstrale las cifras y `sending` a la persona antes de encender.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationSimulation"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/steps": {
+			"post": {
+				"operationId": "postAutomationsFlowsIdSteps",
+				"tags": ["automations"],
+				"summary": "Agregar un paso a un flujo (ESCRITURA)",
+				"description": "Un paso por canal y día; hasta 8 encendidos. Si el flujo está encendido exige `confirm: true`: cambia lo que reciben los clientes.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationStepCreateInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationStepResult"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/steps/{stepId}": {
+			"patch": {
+				"operationId": "patchAutomationsFlowsIdStepsStepId",
+				"tags": ["automations"],
+				"summary": "Cambiar día, hora o plantillas de un paso (ESCRITURA)",
+				"description": "Edición parcial. `templates` reemplaza todas las del paso. Si el flujo está encendido exige `confirm: true`: cambia lo que reciben los clientes.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "stepId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationStepUpdateInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationStepResult"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteAutomationsFlowsIdStepsStepId",
+				"tags": ["automations"],
+				"summary": "Borrar un paso que nunca envió (ESCRITURA, irreversible)",
+				"description": "Exige `confirm: true`. Si ya envió algo responde 409 `STEP_HAS_MESSAGES`: se apaga con `PUT .../enabled`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "stepId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationConfirmInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationFlow"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/flows/{id}/steps/{stepId}/enabled": {
+			"put": {
+				"operationId": "putAutomationsFlowsIdStepsStepIdEnabled",
+				"tags": ["automations"],
+				"summary": "Encender o apagar un paso (ESCRITURA)",
+				"description": "Si el flujo está encendido exige `confirm: true`: cambia lo que reciben los clientes.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"name": "stepId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationStepEnabledInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationStepResult"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/options": {
+			"get": {
+				"operationId": "getAutomationsOptions",
+				"tags": ["automations"],
+				"summary": "Opciones para armar pasos, plantillas y audiencia",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationOptions"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/pause": {
+			"put": {
+				"operationId": "putAutomationsPause",
+				"tags": ["automations"],
+				"summary": "Pausar o reanudar todas las automatizaciones (ESCRITURA)",
+				"description": "`paused: true` frena todo sin pedir confirmación. `paused: false` hace que vuelvan a salir mensajes reales: exige `confirm: true` y lo que la persona aprobó de `GET /automations/settings`, `expectedFlows` (`activeFlows`) y `expectedInside` (`activeEpisodes`). Si hoy son más, 409 `COUNT_CHANGED` con las cifras en `error.details`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationPauseInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationSettings"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/results": {
+			"get": {
+				"operationId": "getAutomationsResults",
+				"tags": ["automations"],
+				"summary": "Resultados de todas las automatizaciones",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "days",
+						"in": "query",
+						"required": false,
+						"description": "Quienes entraron en los últimos N días; `all` = desde siempre.",
+						"schema": {
+							"type": "string",
+							"enum": ["7", "30", "90", "all"],
+							"default": "30"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationResults"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/settings": {
+			"get": {
+				"operationId": "getAutomationsSettings",
+				"tags": ["automations"],
+				"summary": "Ver los ajustes y la pausa de todas las automatizaciones",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationSettings"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"operationId": "patchAutomationsSettings",
+				"tags": ["automations"],
+				"summary": "Editar los ajustes de las automatizaciones (ESCRITURA)",
+				"description": "Edición parcial de firmas, topes por persona, horas de silencio y entradas por turno. Exige `confirm: true`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationSettingsUpdateInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationSettings"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/templates": {
+			"get": {
+				"operationId": "getAutomationsTemplates",
+				"tags": ["automations"],
+				"summary": "Listar las plantillas de correo de las automatizaciones",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "archived",
+						"in": "query",
+						"required": false,
+						"description": "`true` = solo los archivados.",
+						"schema": {
+							"type": "boolean",
+							"default": false
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/AdminAutomationTemplateRow"
+											}
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "postAutomationsTemplates",
+				"tags": ["automations"],
+				"summary": "Crear una plantilla de correo (ESCRITURA)",
+				"description": "El texto admite las variables de `GET /automations/options` (`copyVariables`). Los textos no pueden llevar enlaces ni dominios que no sean de FreeTicket (422).",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationTemplateCreateInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationTemplate"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/templates/{id}": {
+			"get": {
+				"operationId": "getAutomationsTemplatesId",
+				"tags": ["automations"],
+				"summary": "Ver una plantilla de correo",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationTemplate"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"patch": {
+				"operationId": "patchAutomationsTemplatesId",
+				"tags": ["automations"],
+				"summary": "Editar una plantilla de correo (ESCRITURA)",
+				"description": "Edición parcial; `updatedAt` es obligatorio y si la plantilla cambió responde 409 `STALE_VERSION`. Si la usa un flujo encendido exige `confirm: true`: el texto nuevo sale desde el próximo envío. Los textos no pueden llevar enlaces ni dominios que no sean de FreeTicket (422).",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationTemplateUpdateInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationTemplate"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteAutomationsTemplatesId",
+				"tags": ["automations"],
+				"summary": "Borrar una plantilla sin uso (ESCRITURA, irreversible)",
+				"description": "Exige `confirm: true`. 409 si la usa un flujo o si ya se envió con ella: en ese caso se archiva.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"x-ft-destructive": true,
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationConfirmInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationDeleted"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/templates/{id}/archived": {
+			"put": {
+				"operationId": "putAutomationsTemplatesIdArchived",
+				"tags": ["automations"],
+				"summary": "Archivar o restaurar una plantilla de correo (ESCRITURA)",
+				"description": "409 `TEMPLATE_IN_USE` si la usa un flujo sin archivar.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/AdminAutomationArchivedInput"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"$ref": "#/components/schemas/AdminAutomationTemplate"
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "Conflict: the resource does not allow this operation in its current state.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"413": {
+						"description": "Payload too large: the request body exceeds the maximum size.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "Too many requests: rate limit exceeded.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/automations/triggers": {
+			"get": {
+				"operationId": "getAutomationsTriggers",
+				"tags": ["automations"],
+				"summary": "Catálogo de disparadores de las automatizaciones",
+				"description": "Requiere sesión de plataforma con rol `SUPER_ADMIN`.",
+				"security": [
+					{
+						"session": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"data": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/AdminAutomationTrigger"
+											}
+										}
+									},
+									"required": ["data"]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Missing or invalid credential.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "Insufficient role or resource not accessible.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "Resource does not exist or is out of scope.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"422": {
+						"description": "Request body/parameter validation failed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	},
 	"components": {
@@ -8034,6 +10967,1806 @@
 					}
 				},
 				"required": ["id", "deleted"],
+				"additionalProperties": false
+			},
+			"AdminAutomationConfirmInput": {
+				"type": "object",
+				"properties": {
+					"confirm": {
+						"type": "boolean",
+						"const": true,
+						"description": "Obligatorio: sin `true` responde 422 `CONFIRMATION_REQUIRED`."
+					}
+				},
+				"required": ["confirm"],
+				"additionalProperties": false
+			},
+			"AdminAutomationFlowCreateInput": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 120
+					},
+					"triggerType": {
+						"type": "string",
+						"description": "`key` de GET /automations/triggers."
+					},
+					"days": {
+						"description": "Los días del disparador. Sin dato: `defaultDays`.",
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 90
+					},
+					"maxAgeDays": {
+						"description": "Antigüedad máxima en días; `null` = sin tope (entran también los más viejos). Sin dato: `defaultMaxAgeDays`.",
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 3650
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": ["name", "triggerType"],
+				"additionalProperties": false
+			},
+			"AdminAutomationFlowUpdateInput": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 120
+					},
+					"description": {
+						"description": "`null` o vacía = sin descripción.",
+						"anyOf": [
+							{
+								"type": "string",
+								"maxLength": 500
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"triggerType": {
+						"type": "string"
+					},
+					"days": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 90
+					},
+					"maxAgeDays": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": 1,
+								"maximum": 3650
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"audience": {
+						"type": "object",
+						"properties": {
+							"orgTypes": {
+								"maxItems": 3,
+								"type": "array",
+								"items": {
+									"type": "string",
+									"enum": ["ORGANIZER", "VENUE", "ARTIST"]
+								}
+							},
+							"planSlugs": {
+								"maxItems": 10,
+								"type": "array",
+								"items": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 40
+								}
+							},
+							"promoCodes": {
+								"maxItems": 50,
+								"type": "array",
+								"items": {
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 40
+								}
+							}
+						},
+						"additionalProperties": false
+					},
+					"priority": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 1000
+					},
+					"cooldownDays": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 365
+					},
+					"updatedAt": {
+						"type": "string",
+						"format": "date-time",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+						"description": "`updatedAt` de la última lectura. Si cambió, responde 409."
+					},
+					"confirm": {
+						"description": "Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.",
+						"type": "boolean"
+					}
+				},
+				"required": ["updatedAt"],
+				"additionalProperties": false
+			},
+			"AdminAutomationFlowMoveInput": {
+				"type": "object",
+				"properties": {
+					"direction": {
+						"type": "string",
+						"enum": ["up", "down"]
+					},
+					"confirm": {
+						"description": "Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.",
+						"type": "boolean"
+					}
+				},
+				"required": ["direction"],
+				"additionalProperties": false
+			},
+			"AdminAutomationArchivedInput": {
+				"type": "object",
+				"properties": {
+					"archived": {
+						"type": "boolean"
+					}
+				},
+				"required": ["archived"],
+				"additionalProperties": false
+			},
+			"AdminAutomationFlowActivateInput": {
+				"type": "object",
+				"properties": {
+					"confirm": {
+						"type": "boolean",
+						"const": true,
+						"description": "Obligatorio: sin `true` responde 422 `CONFIRMATION_REQUIRED`."
+					},
+					"expectedCount": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 200,
+						"description": "`count` de la simulación que aprobó la persona."
+					},
+					"expectedInside": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991,
+						"description": "`inside` de esa misma simulación."
+					},
+					"version": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 128,
+						"description": "`version` de esa simulación."
+					},
+					"expectedCapped": {
+						"description": "Obligatorio en `true` si la simulación devolvió `capped: true`: la persona aceptó que entren más de 200.",
+						"type": "boolean"
+					}
+				},
+				"required": ["confirm", "expectedCount", "expectedInside", "version"],
+				"additionalProperties": false
+			},
+			"AdminAutomationStepCreateInput": {
+				"type": "object",
+				"properties": {
+					"channel": {
+						"type": "string",
+						"enum": ["EMAIL", "WHATSAPP"]
+					},
+					"dayOffset": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 90
+					},
+					"hourOffset": {
+						"description": "Horas después de cumplirse el día. Sin dato: 0.",
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 23
+					},
+					"emailTemplateId": {
+						"description": "Paso de correo: id de GET /automations/templates.",
+						"anyOf": [
+							{
+								"type": "string",
+								"minLength": 1
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"whatsappTemplate": {
+						"description": "Paso de WhatsApp: nombre de GET /automations/options.",
+						"anyOf": [
+							{
+								"type": "string",
+								"minLength": 1,
+								"maxLength": 120
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"ctaTarget": {
+						"description": "Paso de WhatsApp: a dónde lleva el botón.",
+						"type": ["string", "null"]
+					},
+					"confirm": {
+						"description": "Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.",
+						"type": "boolean"
+					}
+				},
+				"required": ["channel", "dayOffset"],
+				"additionalProperties": false
+			},
+			"AdminAutomationStepUpdateInput": {
+				"type": "object",
+				"properties": {
+					"dayOffset": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 90
+					},
+					"hourOffset": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 23
+					},
+					"templates": {
+						"description": "Reemplaza TODAS las plantillas del paso.",
+						"minItems": 1,
+						"maxItems": 12,
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"orgScope": {
+									"description": "Tipo de espacio. Sin dato: `ALL`.",
+									"type": "string",
+									"enum": ["ALL", "ORGANIZER", "VENUE", "ARTIST"]
+								},
+								"variant": {
+									"description": "Caso del disparador. Sin dato: la base.",
+									"type": "string",
+									"maxLength": 40
+								},
+								"emailTemplateId": {
+									"description": "Paso de correo: id de GET /automations/templates.",
+									"anyOf": [
+										{
+											"type": "string",
+											"minLength": 1
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"whatsappTemplate": {
+									"description": "Paso de WhatsApp: nombre de GET /automations/options.",
+									"anyOf": [
+										{
+											"type": "string",
+											"minLength": 1,
+											"maxLength": 120
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"ctaTarget": {
+									"description": "Paso de WhatsApp: a dónde lleva el botón.",
+									"type": ["string", "null"]
+								}
+							},
+							"additionalProperties": false
+						}
+					},
+					"confirm": {
+						"description": "Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.",
+						"type": "boolean"
+					}
+				},
+				"additionalProperties": false
+			},
+			"AdminAutomationStepEnabledInput": {
+				"type": "object",
+				"properties": {
+					"enabled": {
+						"type": "boolean"
+					},
+					"confirm": {
+						"description": "Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.",
+						"type": "boolean"
+					}
+				},
+				"required": ["enabled"],
+				"additionalProperties": false
+			},
+			"AdminAutomationTemplateCreateInput": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 120
+					},
+					"subject": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 150
+					},
+					"preheader": {
+						"type": "string",
+						"maxLength": 200
+					},
+					"title": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 120
+					},
+					"body": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 3000
+					},
+					"ctaLabel": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 60
+					},
+					"ctaTarget": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"name",
+					"subject",
+					"preheader",
+					"title",
+					"body",
+					"ctaLabel",
+					"ctaTarget"
+				],
+				"additionalProperties": false
+			},
+			"AdminAutomationTemplateUpdateInput": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 120
+					},
+					"subject": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 150
+					},
+					"preheader": {
+						"type": "string",
+						"maxLength": 200
+					},
+					"title": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 120
+					},
+					"body": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 3000
+					},
+					"ctaLabel": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 60
+					},
+					"ctaTarget": {
+						"type": "string"
+					},
+					"updatedAt": {
+						"type": "string",
+						"format": "date-time",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+						"description": "`updatedAt` de la última lectura. Si cambió, responde 409."
+					},
+					"confirm": {
+						"description": "Obligatorio en `true` si el cambio altera lo que envía un flujo encendido; si falta, responde 422 `CONFIRMATION_REQUIRED` y no cambia nada.",
+						"type": "boolean"
+					}
+				},
+				"required": ["updatedAt"],
+				"additionalProperties": false
+			},
+			"AdminAutomationSettingsUpdateInput": {
+				"type": "object",
+				"properties": {
+					"senderNameOrganizer": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 80
+					},
+					"senderNameArtist": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 80
+					},
+					"replyTo": {
+						"type": "string",
+						"maxLength": 200,
+						"format": "email",
+						"pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+					},
+					"dailyCap": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 10
+					},
+					"weeklyCap": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 50
+					},
+					"quietStartHour": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 23
+					},
+					"quietEndHour": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 23
+					},
+					"enrollBatchSize": {
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 50
+					},
+					"confirm": {
+						"type": "boolean",
+						"const": true,
+						"description": "Obligatorio: sin `true` responde 422 `CONFIRMATION_REQUIRED`."
+					}
+				},
+				"required": ["confirm"],
+				"additionalProperties": false
+			},
+			"AdminAutomationPauseInput": {
+				"type": "object",
+				"properties": {
+					"paused": {
+						"type": "boolean"
+					},
+					"confirm": {
+						"description": "Obligatorio en `true` para quitar la pausa (`paused: false`).",
+						"type": "boolean"
+					},
+					"expectedFlows": {
+						"description": "Obligatorio para quitar la pausa: `activeFlows` de GET /automations/settings que aprobó la persona.",
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					},
+					"expectedInside": {
+						"description": "Obligatorio para quitar la pausa: `activeEpisodes` de esa misma lectura.",
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 9007199254740991
+					}
+				},
+				"required": ["paused"],
+				"additionalProperties": false
+			},
+			"AdminAutomationTrigger": {
+				"type": "object",
+				"properties": {
+					"key": {
+						"type": "string"
+					},
+					"label": {
+						"type": "string"
+					},
+					"group": {
+						"type": "string",
+						"enum": ["inactivity", "achievement", "upgrade"]
+					},
+					"goalLabel": {
+						"description": "Con qué se cumple la meta; `null` = no tiene.",
+						"type": ["string", "null"]
+					},
+					"subjectType": {
+						"type": "string",
+						"enum": ["USER", "WORKSPACE"],
+						"description": "Entra una cuenta o un espacio."
+					},
+					"daysLabel": {
+						"type": "string"
+					},
+					"minDays": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"defaultDays": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"supportsMaxAge": {
+						"type": "boolean"
+					},
+					"usesCooldown": {
+						"type": "boolean",
+						"description": "`false` = `cooldownDays` no tiene efecto: cada ocurrencia entra una sola vez, sin espera."
+					},
+					"maxAgeLimit": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Si no es `null`, `maxAgeDays` es obligatorio y hasta aquí."
+					},
+					"defaultMaxAgeDays": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"audienceFilters": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": ["orgTypes", "planSlugs", "promoCodes"]
+						}
+					},
+					"variants": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					}
+				},
+				"required": [
+					"key",
+					"label",
+					"group",
+					"goalLabel",
+					"subjectType",
+					"daysLabel",
+					"minDays",
+					"defaultDays",
+					"supportsMaxAge",
+					"usesCooldown",
+					"maxAgeLimit",
+					"defaultMaxAgeDays",
+					"audienceFilters",
+					"variants"
+				],
+				"additionalProperties": false
+			},
+			"AdminAutomationOptions": {
+				"type": "object",
+				"properties": {
+					"ctaTargets": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"value": {
+									"type": "string"
+								},
+								"label": {
+									"type": "string"
+								}
+							},
+							"required": ["value", "label"],
+							"additionalProperties": false
+						}
+					},
+					"whatsappTemplates": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"name": {
+									"type": "string"
+								},
+								"language": {
+									"type": "string"
+								}
+							},
+							"required": ["name", "language"],
+							"additionalProperties": false
+						}
+					},
+					"orgScopes": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"value": {
+									"type": "string"
+								},
+								"label": {
+									"type": "string"
+								}
+							},
+							"required": ["value", "label"],
+							"additionalProperties": false
+						}
+					},
+					"variants": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"value": {
+									"type": "string"
+								},
+								"label": {
+									"type": "string"
+								}
+							},
+							"required": ["value", "label"],
+							"additionalProperties": false
+						},
+						"description": "Casos de los disparadores; la base es la cadena vacía."
+					},
+					"planSlugs": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"promoCodes": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"copyVariables": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Se escriben `{{variable}}` en el texto de una plantilla."
+					},
+					"limits": {
+						"type": "object",
+						"properties": {
+							"enabledStepsPerFlow": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"maxDayOffset": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"maxHourOffset": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"simulationCount": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							}
+						},
+						"required": [
+							"enabledStepsPerFlow",
+							"maxDayOffset",
+							"maxHourOffset",
+							"simulationCount"
+						],
+						"additionalProperties": false
+					}
+				},
+				"required": [
+					"ctaTargets",
+					"whatsappTemplates",
+					"orgScopes",
+					"variants",
+					"planSlugs",
+					"promoCodes",
+					"copyVariables",
+					"limits"
+				],
+				"additionalProperties": false
+			},
+			"AdminAutomationFlowRow": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"description": {
+						"type": ["string", "null"]
+					},
+					"status": {
+						"type": "string",
+						"enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"]
+					},
+					"trigger": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"sentence": {
+										"type": "string"
+									},
+									"goalLabel": {
+										"type": ["string", "null"]
+									}
+								},
+								"required": ["sentence", "goalLabel"],
+								"additionalProperties": false
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "`null` = su disparador ya no existe."
+					},
+					"subjectType": {
+						"type": "string",
+						"enum": ["USER", "WORKSPACE"]
+					},
+					"audience": {
+						"type": "string",
+						"description": "Quién entra, en palabras."
+					},
+					"steps": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"dayOffset": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"hourOffset": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"channel": {
+									"type": "string",
+									"enum": ["EMAIL", "WHATSAPP"]
+								},
+								"enabled": {
+									"type": "boolean"
+								}
+							},
+							"required": [
+								"id",
+								"dayOffset",
+								"hourOffset",
+								"channel",
+								"enabled"
+							],
+							"additionalProperties": false
+						}
+					},
+					"activeEpisodes": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Cuántos están adentro."
+					},
+					"hasEpisodes": {
+						"type": "boolean",
+						"description": "Con historial no se puede borrar."
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"description",
+					"status",
+					"trigger",
+					"subjectType",
+					"audience",
+					"steps",
+					"activeEpisodes",
+					"hasEpisodes"
+				],
+				"additionalProperties": false
+			},
+			"AdminAutomationFlow": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"description": {
+						"type": ["string", "null"]
+					},
+					"status": {
+						"type": "string",
+						"enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"]
+					},
+					"triggerType": {
+						"type": "string"
+					},
+					"days": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"maxAgeDays": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"audience": {
+						"type": "object",
+						"properties": {
+							"orgTypes": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							},
+							"planSlugs": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							},
+							"promoCodes": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							}
+						},
+						"additionalProperties": false
+					},
+					"priority": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Menor sale primero."
+					},
+					"cooldownDays": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"activatedAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "ISO 8601"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"updatedAt": {
+						"type": "string",
+						"description": "ISO 8601"
+					},
+					"activeEpisodes": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"totalEpisodes": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"problems": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						},
+						"description": "Lo que falta para encenderlo; vacío = listo."
+					},
+					"steps": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"dayOffset": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"hourOffset": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"channel": {
+									"type": "string",
+									"enum": ["EMAIL", "WHATSAPP"]
+								},
+								"enabled": {
+									"type": "boolean"
+								},
+								"hasMessages": {
+									"type": "boolean",
+									"description": "Ya envió algo: se apaga, no se borra."
+								},
+								"templates": {
+									"type": "array",
+									"items": {
+										"type": "object",
+										"properties": {
+											"orgScope": {
+												"type": "string"
+											},
+											"variant": {
+												"type": "string"
+											},
+											"emailTemplateId": {
+												"type": ["string", "null"]
+											},
+											"whatsappTemplate": {
+												"type": ["string", "null"]
+											},
+											"ctaTarget": {
+												"type": ["string", "null"]
+											}
+										},
+										"required": [
+											"orgScope",
+											"variant",
+											"emailTemplateId",
+											"whatsappTemplate",
+											"ctaTarget"
+										],
+										"additionalProperties": false
+									}
+								}
+							},
+							"required": [
+								"id",
+								"dayOffset",
+								"hourOffset",
+								"channel",
+								"enabled",
+								"hasMessages",
+								"templates"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"description",
+					"status",
+					"triggerType",
+					"days",
+					"maxAgeDays",
+					"audience",
+					"priority",
+					"cooldownDays",
+					"activatedAt",
+					"updatedAt",
+					"activeEpisodes",
+					"totalEpisodes",
+					"problems",
+					"steps"
+				],
+				"additionalProperties": false
+			},
+			"AdminAutomationStepResult": {
+				"type": "object",
+				"properties": {
+					"stepId": {
+						"type": "string"
+					},
+					"message": {
+						"description": "Aviso, p. ej. si hay gente que ya pasó por ese día.",
+						"type": ["string", "null"]
+					},
+					"flow": {
+						"$ref": "#/components/schemas/AdminAutomationFlow"
+					}
+				},
+				"required": ["stepId", "message", "flow"],
+				"additionalProperties": false
+			},
+			"AdminAutomationFlowPosition": {
+				"type": "object",
+				"properties": {
+					"position": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"total": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					}
+				},
+				"required": ["position", "total"],
+				"additionalProperties": false
+			},
+			"AdminAutomationDeleted": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"deleted": {
+						"type": "boolean",
+						"const": true
+					}
+				},
+				"required": ["id", "deleted"],
+				"additionalProperties": false
+			},
+			"AdminAutomationSimulation": {
+				"type": "object",
+				"properties": {
+					"count": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Cuántos entrarían hoy, hasta 200."
+					},
+					"capped": {
+						"type": "boolean",
+						"description": "`true` = son más de 200; no hay cifra exacta."
+					},
+					"inside": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Los que ya están adentro. Si el flujo está pausado, encenderlo les reanuda los mensajes."
+					},
+					"batchSize": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Cuántos entran cada 15 minutos."
+					},
+					"globallyPaused": {
+						"type": "boolean",
+						"description": "Con la pausa de todo puesta no sale nada hasta quitarla."
+					},
+					"noMaxAge": {
+						"type": "boolean",
+						"description": "Sin antigüedad máxima: entran también los más viejos."
+					},
+					"version": {
+						"type": "string",
+						"description": "Huella del flujo, sus correos y los ajustes. Se devuelve igual al encender."
+					},
+					"sending": {
+						"type": "object",
+						"properties": {
+							"dailyCap": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"weeklyCap": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"quietStartHour": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"quietEndHour": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"replyTo": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"dailyCap",
+							"weeklyCap",
+							"quietStartHour",
+							"quietEndHour",
+							"replyTo"
+						],
+						"additionalProperties": false,
+						"description": "Con qué topes, silencio y correo de respuesta saldría."
+					},
+					"problems": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"sample": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"name": {
+									"type": "string"
+								},
+								"detail": {
+									"type": ["string", "null"]
+								}
+							},
+							"required": ["name", "detail"],
+							"additionalProperties": false
+						},
+						"description": "Hasta 8, con los datos de personas enmascarados."
+					}
+				},
+				"required": [
+					"count",
+					"capped",
+					"inside",
+					"batchSize",
+					"globallyPaused",
+					"noMaxAge",
+					"version",
+					"sending",
+					"problems",
+					"sample"
+				],
+				"additionalProperties": false
+			},
+			"AdminAutomationActivation": {
+				"type": "object",
+				"properties": {
+					"count": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Cuántos entrarían hoy, hasta 200."
+					},
+					"capped": {
+						"type": "boolean",
+						"description": "`true` = son más de 200; no hay cifra exacta."
+					},
+					"inside": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Los que ya están adentro. Si el flujo está pausado, encenderlo les reanuda los mensajes."
+					},
+					"batchSize": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Cuántos entran cada 15 minutos."
+					},
+					"globallyPaused": {
+						"type": "boolean",
+						"description": "Con la pausa de todo puesta no sale nada hasta quitarla."
+					},
+					"noMaxAge": {
+						"type": "boolean",
+						"description": "Sin antigüedad máxima: entran también los más viejos."
+					},
+					"flow": {
+						"$ref": "#/components/schemas/AdminAutomationFlow"
+					}
+				},
+				"required": [
+					"count",
+					"capped",
+					"inside",
+					"batchSize",
+					"globallyPaused",
+					"noMaxAge",
+					"flow"
+				],
+				"additionalProperties": false
+			},
+			"AdminAutomationTemplateRow": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"subject": {
+						"type": "string"
+					},
+					"usage": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								},
+								"status": {
+									"type": "string",
+									"enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"]
+								}
+							},
+							"required": ["id", "name", "status"],
+							"additionalProperties": false
+						},
+						"description": "Flujos que la usan."
+					}
+				},
+				"required": ["id", "name", "subject", "usage"],
+				"additionalProperties": false
+			},
+			"AdminAutomationTemplate": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"subject": {
+						"type": "string"
+					},
+					"preheader": {
+						"type": "string"
+					},
+					"title": {
+						"type": "string"
+					},
+					"body": {
+						"type": "string"
+					},
+					"ctaLabel": {
+						"type": "string"
+					},
+					"ctaTarget": {
+						"type": "string"
+					},
+					"archived": {
+						"type": "boolean"
+					},
+					"updatedAt": {
+						"type": "string",
+						"description": "ISO 8601"
+					},
+					"usage": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								},
+								"status": {
+									"type": "string",
+									"enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"]
+								}
+							},
+							"required": ["id", "name", "status"],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": [
+					"id",
+					"name",
+					"subject",
+					"preheader",
+					"title",
+					"body",
+					"ctaLabel",
+					"ctaTarget",
+					"archived",
+					"updatedAt",
+					"usage"
+				],
+				"additionalProperties": false
+			},
+			"AdminAutomationResults": {
+				"type": "object",
+				"properties": {
+					"days": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"total": {
+						"type": "object",
+						"properties": {
+							"entered": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"active": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"converted": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991,
+								"description": "Cumplieron la meta."
+							},
+							"convertedAfterMessage": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"completed": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991,
+								"description": "Terminaron sin cumplir la meta."
+							},
+							"excluded": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"sent": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"clicked": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"failed": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"unsubscribed": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"whatsappOptOuts": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							}
+						},
+						"required": [
+							"entered",
+							"active",
+							"converted",
+							"convertedAfterMessage",
+							"completed",
+							"excluded",
+							"sent",
+							"clicked",
+							"failed",
+							"unsubscribed",
+							"whatsappOptOuts"
+						],
+						"additionalProperties": false
+					},
+					"flows": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"flowId": {
+									"type": "string"
+								},
+								"name": {
+									"type": "string"
+								},
+								"status": {
+									"type": "string",
+									"enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"]
+								},
+								"triggerType": {
+									"type": "string"
+								},
+								"entered": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"active": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"converted": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991,
+									"description": "Cumplieron la meta."
+								},
+								"convertedAfterMessage": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"completed": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991,
+									"description": "Terminaron sin cumplir la meta."
+								},
+								"excluded": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"sent": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"clicked": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"failed": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"unsubscribed": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"whatsappOptOuts": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								}
+							},
+							"required": [
+								"flowId",
+								"name",
+								"status",
+								"triggerType",
+								"entered",
+								"active",
+								"converted",
+								"convertedAfterMessage",
+								"completed",
+								"excluded",
+								"sent",
+								"clicked",
+								"failed",
+								"unsubscribed",
+								"whatsappOptOuts"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": ["days", "total", "flows"],
+				"additionalProperties": false
+			},
+			"AdminAutomationFlowResults": {
+				"type": "object",
+				"properties": {
+					"days": {
+						"anyOf": [
+							{
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"flow": {
+						"type": "object",
+						"properties": {
+							"flowId": {
+								"type": "string"
+							},
+							"name": {
+								"type": "string"
+							},
+							"status": {
+								"type": "string",
+								"enum": ["DRAFT", "ACTIVE", "PAUSED", "ARCHIVED"]
+							},
+							"triggerType": {
+								"type": "string"
+							},
+							"entered": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"active": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"converted": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991,
+								"description": "Cumplieron la meta."
+							},
+							"convertedAfterMessage": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"completed": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991,
+								"description": "Terminaron sin cumplir la meta."
+							},
+							"excluded": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"sent": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"clicked": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"failed": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"unsubscribed": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							},
+							"whatsappOptOuts": {
+								"type": "integer",
+								"minimum": -9007199254740991,
+								"maximum": 9007199254740991
+							}
+						},
+						"required": [
+							"flowId",
+							"name",
+							"status",
+							"triggerType",
+							"entered",
+							"active",
+							"converted",
+							"convertedAfterMessage",
+							"completed",
+							"excluded",
+							"sent",
+							"clicked",
+							"failed",
+							"unsubscribed",
+							"whatsappOptOuts"
+						],
+						"additionalProperties": false
+					},
+					"steps": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"stepId": {
+									"type": "string"
+								},
+								"dayOffset": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"hourOffset": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"channel": {
+									"type": "string",
+									"enum": ["EMAIL", "WHATSAPP"]
+								},
+								"enabled": {
+									"type": "boolean"
+								},
+								"sent": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"clicked": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								},
+								"failed": {
+									"type": "integer",
+									"minimum": -9007199254740991,
+									"maximum": 9007199254740991
+								}
+							},
+							"required": [
+								"stepId",
+								"dayOffset",
+								"hourOffset",
+								"channel",
+								"enabled",
+								"sent",
+								"clicked",
+								"failed"
+							],
+							"additionalProperties": false
+						}
+					}
+				},
+				"required": ["days", "flow", "steps"],
+				"additionalProperties": false
+			},
+			"AdminAutomationSettings": {
+				"type": "object",
+				"properties": {
+					"pausedAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "ISO 8601"
+							},
+							{
+								"type": "null"
+							}
+						],
+						"description": "Pausa de todo; `null` = sin pausa."
+					},
+					"senderNameOrganizer": {
+						"type": "string"
+					},
+					"senderNameArtist": {
+						"type": "string"
+					},
+					"replyTo": {
+						"type": "string"
+					},
+					"dailyCap": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"weeklyCap": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"quietStartHour": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"quietEndHour": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"enrollBatchSize": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991
+					},
+					"activeFlows": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Flujos encendidos."
+					},
+					"activeEpisodes": {
+						"type": "integer",
+						"minimum": -9007199254740991,
+						"maximum": 9007199254740991,
+						"description": "Cuántos hay adentro de los flujos encendidos."
+					}
+				},
+				"required": [
+					"pausedAt",
+					"senderNameOrganizer",
+					"senderNameArtist",
+					"replyTo",
+					"dailyCap",
+					"weeklyCap",
+					"quietStartHour",
+					"quietEndHour",
+					"enrollBatchSize",
+					"activeFlows",
+					"activeEpisodes"
+				],
 				"additionalProperties": false
 			}
 		},

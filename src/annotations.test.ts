@@ -71,6 +71,18 @@ const toolOps = toolOperations();
  * content_posts_update "can remove a post image or overwrite article text").
  */
 const DESTRUCTIVE = [
+	"admin_automations_flows_activate",
+	"admin_automations_flows_delete",
+	"admin_automations_flows_move",
+	"admin_automations_flows_update",
+	"admin_automations_set_paused",
+	"admin_automations_settings_update",
+	"admin_automations_steps_add",
+	"admin_automations_steps_delete",
+	"admin_automations_steps_set_enabled",
+	"admin_automations_steps_update",
+	"admin_automations_templates_delete",
+	"admin_automations_templates_update",
 	"admin_feature_flags_set",
 	"admin_impersonate",
 	"admin_platform_plans_update",
@@ -175,6 +187,15 @@ describe("tool annotations", () => {
 		// an email, Mux, seats.io, an outbound webhook and publishing to the
 		// public web — see `write()` in tool-meta.ts.
 		expect(open).toEqual([
+			"admin_automations_flows_activate",
+			"admin_automations_flows_move",
+			"admin_automations_flows_update",
+			"admin_automations_set_paused",
+			"admin_automations_settings_update",
+			"admin_automations_steps_add",
+			"admin_automations_steps_set_enabled",
+			"admin_automations_steps_update",
+			"admin_automations_templates_update",
 			"admin_workspaces_assign_plan",
 			"content_lives_create",
 			"content_lives_delete",

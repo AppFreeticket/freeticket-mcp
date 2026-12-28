@@ -13,9 +13,13 @@ import { type ClientTag, withClientHeaders } from "./client-headers";
 export interface Creds {
 	apiUrl: string;
 	// Absent = anonymous session: the public B2C tools only (public_*). With a
-	// key the B2B tools are added; with an adminSession, the admin_* ones.
+	// key the B2B tools are added; with an adminToken or adminSession, the
+	// admin_* ones (stdio only: the hosted server never fills in either).
 	apiKey?: string;
 	workspaceId?: string;
+	/** Platform service token (PAT), sent as `Authorization: Bearer`. Wins over adminSession. */
+	adminToken?: string;
+	/** SUPER_ADMIN better-auth session, sent as a cookie. */
 	adminSession?: string;
 	adminApiUrl?: string;
 	/**
@@ -109,6 +113,7 @@ export function credsFromEnv(): Creds {
 		),
 		apiKey: process.env.FT_API_KEY ?? stored.apiKey,
 		workspaceId: process.env.FT_WORKSPACE_ID ?? stored.workspaceId,
+		adminToken: process.env.FT_ADMIN_TOKEN?.trim() || undefined,
 		adminSession: process.env.FT_ADMIN_SESSION,
 		adminApiUrl: process.env.FT_ADMIN_API_URL,
 		customerSession: process.env.FT_CUSTOMER_SESSION || undefined,
@@ -158,13 +163,28 @@ export function makePublicClient(apiUrl: string, tag?: ClientTag): Client {
 	);
 }
 
-/** Isolated superadmin client (SUPER_ADMIN session cookie). It never shares auth. */
+/**
+ * The session under both names better-auth gives the cookie: `__Secure-` over
+ * https (production), bare over http (local). The API only reads its own.
+ */
+const adminCookie = (session = "") =>
+	["__Secure-better-auth.session_token", "better-auth.session_token"]
+		.map((name) => `${name}=${session}`)
+		.join("; ");
+
+/**
+ * Isolated superadmin client. Same order as the CLI: the service token as a
+ * Bearer, else the SUPER_ADMIN session cookie. Never both: with a Bearer the
+ * API does not fall back to the cookie, so a bad token is a 401.
+ */
 export function makeAdminClient(c: Creds): Client {
 	return withClientHeaders(
 		createClient(
 			createConfig({
 				baseUrl: c.adminApiUrl ?? `${c.apiUrl}/api/admin`,
-				headers: { Cookie: `better-auth.session_token=${c.adminSession}` },
+				headers: c.adminToken
+					? { Authorization: `Bearer ${c.adminToken}` }
+					: { Cookie: adminCookie(c.adminSession) },
 			}),
 		),
 		c.client,
@@ -469,6 +489,18 @@ export const CODE_HINTS: Record<string, string> = {
 		"Nothing was written. Send the handle, `@handle` or a URL of that same network; Spotify has no handles: its URL, `artist/<id>` or the 22-character artist id.",
 	ALREADY_HAS_ACCESS:
 		"This user already belongs to a workspace: an administrator of the other one has to add them there.",
+	CONFIRMATION_REQUIRED:
+		"Nothing changed. Tell the person what this will do (`message`) and wait for their yes; to turn a flow on or resume all automations, first show them the figures of `admin_automations_flows_simulate` and the texts that will go out. Only then repeat it with `confirm: true`. Do not add it on your own.",
+	COUNT_CHANGED:
+		"Nothing was turned on: the figures are no longer the ones the person approved. Run `admin_automations_flows_simulate` again (to resume everything, also `admin_automations_settings`), show them the new figures and ask again: the earlier yes does not cover them. Never retry with the numbers of this error.",
+	FLOW_INCOMPLETE:
+		"The flow is still off. Fix what `details` lists (`admin_automations_steps_*`, `admin_automations_flows_update`), check that `problems` is empty in `admin_automations_flows_get`, then simulate and ask the person again.",
+	STALE_VERSION:
+		"Nothing was written: someone changed it after you read it. Read it again with its *_get, redo the change on top and send the new `updatedAt`. If you were turning a flow on, simulate again, show the person the new figures and ask again.",
+	STEP_HAS_MESSAGES:
+		"This step already sent messages, so it cannot be deleted. Turn it off with `admin_automations_steps_set_enabled`.",
+	TEMPLATE_IN_USE:
+		"A flow uses this template: `usage` in `admin_automations_templates_get` says which. Change the template of that step first.",
 	SLUG_TAKEN: "That slug is already in use. Choose another one.",
 	INVALID_CURSOR:
 		"That cursor is not valid here. Start again without `cursor`.",
@@ -498,7 +530,7 @@ export function recoveryHint(
 	if (status === 401)
 		return {
 			retryable: false,
-			hint: "Invalid or expired credential. Authenticate again (`ft login`, or reconnect the MCP server to repeat the login) or check FT_API_KEY. Retrying as-is will not help.",
+			hint: "Invalid or expired credential. Authenticate again (`ft login`, or reconnect the MCP server to repeat the login) or check FT_API_KEY. For admin_* tools check FT_ADMIN_TOKEN: replace a revoked or expired one with a new token. Retrying as-is will not help.",
 		};
 	if (status === 403) {
 		const ws =

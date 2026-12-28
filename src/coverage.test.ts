@@ -154,7 +154,12 @@ describe.each([
 		["b2b.ts", "b2b-writes.ts", "customer.ts", "customer-community.ts"],
 		230,
 	],
-	["superadmin /api/admin", "admin-openapi.json", ["admin.ts"], 50],
+	[
+		"superadmin /api/admin",
+		"admin-openapi.json",
+		["admin.ts", "admin-automations.ts"],
+		78,
+	],
 	["public /api/public", "public-openapi.json", ["public.ts"], 6],
 ])("contract %s", (_label, file, files, minOps) => {
 	const ops = operations(file as SpecFile);

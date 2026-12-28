@@ -11,6 +11,7 @@ import {
 } from "./api";
 import { instrumentTools, type SessionTelemetry } from "./telemetry";
 import { registerAdminTools } from "./tools/admin";
+import { registerAdminAutomationTools } from "./tools/admin-automations";
 import { registerB2bTools } from "./tools/b2b";
 import { registerB2bWriteTools } from "./tools/b2b-writes";
 import { registerCustomerTools } from "./tools/customer";
@@ -69,7 +70,7 @@ export const INSTRUCTIONS = [
 	"- public_*: public catalog and checkout, no credential. They identify events by slug.",
 	"- No prefix (B2B): organizer operations with an API key: events, dates, ticket types, sales, tickets, memberships, reports, content. They identify resources by id.",
 	"- customer_*: a buyer's own data (tickets, profile, membership, addresses). Listed only when the connection carries the buyer session (header X-Customer-Session or FT_CUSTOMER_SESSION); it is never passed as an argument.",
-	"- admin_*: platform super-admin; only over stdio with FT_ADMIN_SESSION, not on the hosted server.",
+	"- admin_*: platform super-admin; only over stdio with FT_ADMIN_TOKEN or FT_ADMIN_SESSION, not on the hosted server.",
 	"",
 	"Usual order:",
 	"1. whoami to see the user, workspaces, active workspace and key scope (read or write).",
@@ -99,7 +100,7 @@ export const INSTRUCTIONS = [
  *  - B2B: only when the session carries an `apiKey`.
  *  - customer_*: only when it carries a `customerSession` (a credential,
  *    never a tool argument).
- *  - admin_*: only when it carries an `adminSession`.
+ *  - admin_*: only when it carries an `adminToken` or an `adminSession`.
  * With `readOnly`, every layer keeps only its readOnly tools.
  */
 export function buildServer(creds: Creds, opts: BuildOptions = {}): McpServer {
@@ -131,8 +132,10 @@ export function buildServer(creds: Creds, opts: BuildOptions = {}): McpServer {
 	if (creds.customerSession) {
 		registerCustomerTools(tools, makeCustomerClient(creds));
 	}
-	if (creds.adminSession) {
-		registerAdminTools(tools, makeAdminClient(creds));
+	if (creds.adminToken || creds.adminSession) {
+		const admin = makeAdminClient(creds);
+		registerAdminTools(tools, admin);
+		registerAdminAutomationTools(tools, admin);
 	}
 	return server;
 }

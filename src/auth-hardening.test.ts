@@ -565,6 +565,27 @@ describe("(e, g) anonymous /mcp: lazy auth and the buyer layer", () => {
 		expect(names.some((n) => n.startsWith("customer_"))).toBe(false);
 	});
 
+	it("ignores FT_ADMIN_TOKEN and FT_ADMIN_SESSION, with and without a Bearer", async () => {
+		await new Promise<void>((r) => server.close(() => r()));
+		vi.stubEnv("FT_ADMIN_TOKEN", "ft_admin_hosted");
+		vi.stubEnv("FT_ADMIN_SESSION", "sess_hosted");
+		try {
+			await start();
+			const access = seal(
+				{ k: "ft_live_ok", c: "cl", exp: Date.now() / 1000 + 600 },
+				SECRET,
+				ACCESS_PREFIX,
+			);
+			for (const auth of [undefined, `Bearer ${access}`]) {
+				const names = await listTools(auth ? { authorization: auth } : {});
+				expect(names).toContain("events_list");
+				expect(names.filter((n) => n.startsWith("admin_"))).toEqual([]);
+			}
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
 	it("a public tool call passes the gate", async () => {
 		const r = await rpc({
 			jsonrpc: "2.0",

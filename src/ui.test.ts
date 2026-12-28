@@ -91,6 +91,9 @@ describe("MCP Apps wiring", () => {
 			"admin_users",
 			"admin_audit_log",
 			"admin_tokens",
+			"admin_automations_triggers",
+			"admin_automations_flows",
+			"admin_automations_templates",
 		];
 		expect(expected.length).toBeGreaterThan(15);
 		expect(expected.filter((n) => !withUi.has(n))).toEqual([]);
